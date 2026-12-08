@@ -2,7 +2,7 @@ import type { ReportDimension, ReportFigureResponse, ReportFlowGroup, ReportForm
 import { formatMonthAbbreviation, formatMonthShort } from '../format/dates.ts';
 import { formatMoney } from '../format/money.ts';
 import { formatPercent } from '../format/percent.ts';
-import { REPORT_DIMENSION_LABELS, REPORT_MEASURE_LABELS } from './reportEditor.ts';
+import { REPORT_DIMENSION_LABELS, REPORT_MEASURE_LABELS, REPORT_RECURRENCE_LABELS } from './reportEditor.ts';
 import { formatTransactionType } from './transactionEditor.ts';
 
 /*
@@ -27,9 +27,6 @@ const STATUS_GROUP_LABELS: Readonly<Record<string, string>> = { paid: 'Pago', op
 
 /** Rótulo de cada grupo de entrada e saída. */
 const FLOW_GROUP_LABELS: Readonly<Record<ReportFlowGroup, string>> = { in: 'Entrada', out: 'Saída' };
-
-/** Rótulo de cada grupo de recorrência, no plural da coluna "Rec." da tabela de lançamentos. */
-const RECURRENCE_GROUP_LABELS: Readonly<Record<ReportRecurrenceGroup, string>> = { fixed: 'Fixas', installments: 'Parceladas', single: 'Avulsas' };
 
 /**
  * @param value Chave de um grupo de tipo.
@@ -72,7 +69,7 @@ export function reportGroupLabel(dimension: ReportDimension, group: ReportGroupR
             return STATUS_GROUP_LABELS[group.key] ?? group.key;
         case 'recurrence': {
             const recurrence = asRecurrenceGroup(group.key);
-            return recurrence === null ? group.key : RECURRENCE_GROUP_LABELS[recurrence];
+            return recurrence === null ? group.key : REPORT_RECURRENCE_LABELS[recurrence];
         }
         case 'flow':
             return group.key === 'in' || group.key === 'out' ? FLOW_GROUP_LABELS[group.key] : group.key;
@@ -107,6 +104,8 @@ function chartValue(measure: ReportMeasure, figure: ReportFigureResponse): numbe
 export interface ReportTableColumn {
     readonly key: string;
     readonly label: string;
+    /** É o mês-base numa janela de vários meses (relatorios §5.6). */
+    readonly highlighted: boolean;
 }
 
 /** Variação de um valor em relação ao mês anterior (relatorios §5.7, L9). */
@@ -128,6 +127,8 @@ export interface ReportTableRow {
     readonly cellChanges: readonly (ReportChange | null)[];
     /** Variação do total da linha; `null` onde não há o que comparar. */
     readonly totalChange: ReportChange | null;
+    /** É o mês-base numa janela de vários meses (relatorios §5.6). */
+    readonly highlighted: boolean;
 }
 
 /** A tabela agrupada. */
@@ -158,6 +159,8 @@ export interface ReportChartSeries {
     readonly label: string;
     /** Posição na paleta da tela, de 0 a `REPORT_CHART_MAX_SERIES − 1`. */
     readonly color: number;
+    /** É o mês-base numa janela de vários meses (relatorios §5.6); o rótulo já o diz em texto. */
+    readonly highlighted: boolean;
 }
 
 /** O gráfico de barras ou de linha pronto para o Recharts. */
@@ -178,6 +181,8 @@ export interface ReportChartView {
     readonly series: readonly ReportChartSeries[];
     /** Algum valor abaixo de zero (estornos maiores que as compras): o eixo precisa mostrar o zero. */
     readonly hasNegative: boolean;
+    /** Chave (`group`) do ponto do eixo que é o mês-base, para a faixa de destaque; `null` sem ele. */
+    readonly highlightedGroup: string | null;
 }
 
 /** Uma fatia da pizza: um grupo da dimensão principal, ou "Outros". */
@@ -185,6 +190,8 @@ export interface ReportPieSlice {
     /** Chave da variável de cor (`s0`, `s1`...). */
     readonly key: string;
     readonly label: string;
+    /** É o mês-base numa janela de vários meses (relatorios §5.6); "Outros" nunca é. */
+    readonly highlighted: boolean;
     /** O número que a fatia desenha: o valor em unidades da moeda, ou a quantidade. */
     readonly value: number;
     /** Participação no total das fatias, já formatada (`32,2%`). */
@@ -225,6 +232,25 @@ export interface ReportView {
  * da quinta, as séries viram uma só, "Outros", e a tabela continua com todas.
  */
 export const REPORT_CHART_MAX_SERIES = 5;
+
+/**
+ * Marca escrita ao lado do mês-base (relatorios §5.6). É texto, e não só um fundo de outra cor,
+ * para que o destaque se leia também sem distinguir cores (desktop §7.3).
+ */
+export const REPORT_BASE_MONTH_LABEL = 'mês-base';
+
+/**
+ * Regra de negócio (Relatórios, §5.6): numa janela de vários meses, o mês-base — o de referência
+ * ou o fixo da definição — é destacado, porque com meses anteriores e seguintes ele fica no meio
+ * do eixo e deixa de ser, como antes, sempre o último. Com um mês só não há o que destacar.
+ *
+ * @param result Resultado do núcleo.
+ * @param dimension Dimensão que o grupo destacado precisa ter: só o mês tem mês-base.
+ * @return A chave do grupo do mês-base, ou `null` quando a dimensão não é o mês ou a janela tem um mês.
+ */
+function baseMonthKey(result: ReportResultResponse, dimension: ReportDimension | undefined): string | null {
+    return dimension === 'month' && result.from !== result.to ? result.base : null;
+}
 
 /** Rótulo do resultado de entradas menos saídas, na tabela, no gráfico e na pizza. */
 const FLOW_RESULT_LABEL = 'Resultado';
@@ -273,6 +299,8 @@ function changeFrom(measure: ReportMeasure, current: ReportFigureResponse, previ
  * Regra de negócio (Relatórios, L9): com a análise, a tabela com o mês numa das divisões mostra a
  * variação de cada valor em relação ao mês anterior — o da linha de cima quando o mês são as
  * linhas, o da coluna à esquerda quando são as colunas —, e a entrada e saída mostra o resultado.
+ * Regra de negócio (Relatórios, §5.6): numa janela de vários meses, a linha ou a coluna do mês-base
+ * é destacada.
  *
  * @param result Resultado do núcleo.
  * @param format Formato da definição.
@@ -286,7 +314,9 @@ export function buildReportView(result: ReportResultResponse, format: ReportForm
     const flowResult = showsFlowResult(result, analysis);
     const monthRows = analysis && primary === 'month';
     const monthColumns = analysis && secondary?.dimension === 'month';
-    const columns = secondary === null ? [] : secondary.groups.map((group) => ({ key: String(group.key), label: reportGroupLabel(secondary.dimension, group) }));
+    const baseRow = baseMonthKey(result, primary);
+    const baseColumn = baseMonthKey(result, secondary?.dimension);
+    const columns = secondary === null ? [] : secondary.groups.map((group) => ({ key: String(group.key), label: reportGroupLabel(secondary.dimension, group), highlighted: baseColumn !== null && group.key === baseColumn }));
     const table: ReportTableView = {
         rowHeader: REPORT_DIMENSION_LABELS[primary],
         columns,
@@ -304,6 +334,7 @@ export function buildReportView(result: ReportResultResponse, format: ReportForm
                     return monthColumns ? changeFrom(measure, cell, row.cells[index - 1]) : null;
                 }),
                 totalChange: monthRows ? changeFrom(measure, row.total, above?.total) : null,
+                highlighted: baseRow !== null && row.group.key === baseRow,
             };
         }),
         columnTotals: result.columnTotals.map((cell) => formatReportFigure(measure, cell)),
@@ -354,9 +385,10 @@ function countPositive(result: ReportResultResponse): number {
 function buildPie(result: ReportResultResponse, flowResult: boolean): ReportPieView {
     const { measure } = result;
     const primary = result.primary.dimension;
+    const base = baseMonthKey(result, primary);
     const positive = result.rows
         // Na entrada e saída a saída soma negativo; na pizza vale o tamanho de cada lado.
-        .map((row) => ({ label: reportGroupLabel(primary, row.group), value: primary === 'flow' ? Math.abs(chartValue(measure, row.total)) : chartValue(measure, row.total) }))
+        .map((row) => ({ label: reportGroupLabel(primary, row.group), value: primary === 'flow' ? Math.abs(chartValue(measure, row.total)) : chartValue(measure, row.total), highlighted: base !== null && row.group.key === base }))
         .filter((entry) => entry.value > 0);
     // A seleção dos maiores não reordena as fatias: o tipo, a situação e a recorrência mantêm a
     // ordem fixa do domínio, e as demais já vêm do maior para o menor.
@@ -364,12 +396,13 @@ function buildPie(result: ReportResultResponse, flowResult: boolean): ReportPieV
     const largest = new Set([...positive].sort((a, b) => b.value - a.value).slice(0, overflow ? REPORT_CHART_MAX_SERIES - 1 : positive.length));
     const kept = positive.filter((entry) => largest.has(entry));
     const others = positive.filter((entry) => !largest.has(entry)).reduce((sum, entry) => sum + entry.value, 0);
-    const entries = overflow ? [...kept, { label: 'Outros', value: others }] : kept;
+    const entries = overflow ? [...kept, { label: 'Outros', value: others, highlighted: false }] : kept;
     const whole = entries.reduce((sum, entry) => sum + entry.value, 0);
     return {
         slices: entries.map((entry, index) => ({
             key: `s${String(index)}`,
             label: entry.label,
+            highlighted: entry.highlighted,
             value: entry.value,
             share: formatPercent(entry.value / whole, { sign: 'negative', decimals: 1 }),
             color: index,
@@ -385,13 +418,16 @@ function buildPie(result: ReportResultResponse, flowResult: boolean): ReportPieV
  * eixo quando a entrada e saída é a principal, uma série a mais quando é a secundária.
  * @return O gráfico: sem segunda divisão, uma série com o total de cada grupo; com ela, uma série
  * por grupo da segunda, juntando os que passam do limite em "Outros". O mês só perde o ano no
- * eixo quando a janela inteira cabe num ano: com 13 meses, "jan" apareceria duas vezes.
+ * eixo quando a janela inteira cabe num ano: com 13 meses, "jan" apareceria duas vezes. O mês-base
+ * de uma janela de vários meses (§5.6) vira uma faixa no eixo, ou a série que leva "mês-base" no
+ * nome, para que a legenda o diga em texto.
  */
 function buildChart(result: ReportResultResponse, kind: Exclude<ReportFormat, 'table' | 'pie'>, flowResult: boolean): ReportChartView {
     const { measure } = result;
     const primary = result.primary.dimension;
     const secondary = result.secondary;
     const values: number[] = [];
+    const baseSeries = baseMonthKey(result, secondary?.dimension);
     /**
      * O mês só perde o ano no eixo quando a janela inteira cabe num ano: numa janela de 13 meses
      * "jan" apareceria duas vezes e os dois pontos ficariam indistinguíveis.
@@ -403,7 +439,7 @@ function buildChart(result: ReportResultResponse, kind: Exclude<ReportFormat, 't
     let series: readonly ReportChartSeries[];
     let data: readonly Readonly<Record<string, string | number>>[];
     if (secondary === null) {
-        series = [{ key: 's0', label: REPORT_MEASURE_LABELS[measure], color: 0 }];
+        series = [{ key: 's0', label: REPORT_MEASURE_LABELS[measure], color: 0, highlighted: false }];
         data = result.rows.map((row) => {
             const value = chartValue(measure, row.total);
             values.push(value);
@@ -418,8 +454,12 @@ function buildChart(result: ReportResultResponse, kind: Exclude<ReportFormat, 't
         const overflow = secondary.groups.length > REPORT_CHART_MAX_SERIES;
         const shown = overflow ? REPORT_CHART_MAX_SERIES - 1 : secondary.groups.length;
         series = [
-            ...secondary.groups.slice(0, shown).map((group, index) => ({ key: `s${String(index)}`, label: reportGroupLabel(secondary.dimension, group), color: index })),
-            ...(overflow ? [{ key: `s${String(shown)}`, label: 'Outros', color: shown }] : []),
+            ...secondary.groups.slice(0, shown).map((group, index) => {
+                const highlighted = baseSeries !== null && group.key === baseSeries;
+                const label = reportGroupLabel(secondary.dimension, group);
+                return { key: `s${String(index)}`, label: highlighted ? `${label} (${REPORT_BASE_MONTH_LABEL})` : label, color: index, highlighted };
+            }),
+            ...(overflow ? [{ key: `s${String(shown)}`, label: 'Outros', color: shown, highlighted: false }] : []),
         ];
         /**
          * @param group Chave do ponto no eixo.
@@ -439,7 +479,7 @@ function buildChart(result: ReportResultResponse, kind: Exclude<ReportFormat, 't
         const rows = result.rows.map((row) => ({ point: pointOf(String(row.group.key), axisLabel(row.group), row.cells), total: row.total }));
         if (flowResult && secondary.dimension === 'flow') {
             // O resultado de cada ponto é o total da linha: com a entrada e saída, ele já é o líquido.
-            series = [...series, { key: 'result', label: FLOW_RESULT_LABEL, color: series.length }];
+            series = [...series, { key: 'result', label: FLOW_RESULT_LABEL, color: series.length, highlighted: false }];
             for (const row of rows) {
                 row.point['result'] = chartValue(measure, row.total);
             }
@@ -455,5 +495,5 @@ function buildChart(result: ReportResultResponse, kind: Exclude<ReportFormat, 't
             }
         }
     }
-    return { kind, horizontal: kind === 'bar' && primary !== 'month', data, series, hasNegative: values.some((value) => value < 0) };
+    return { kind, horizontal: kind === 'bar' && primary !== 'month', data, series, hasNegative: values.some((value) => value < 0), highlightedGroup: baseMonthKey(result, primary) };
 }

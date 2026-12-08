@@ -1,8 +1,8 @@
-import { buildReportView, formatMoney, type ReportChange, type ReportChartView, type ReportPieView, type ReportTableView } from '@finance/client';
+import { buildReportView, formatMoney, REPORT_BASE_MONTH_LABEL, type ReportChange, type ReportChartView, type ReportPieView, type ReportTableView } from '@finance/client';
 import type { ReportFormat, ReportMeasure, ReportResultResponse } from '@finance/core';
 import type { ColorTokenName } from '@finance/tokens';
 import { useState, type ReactNode } from 'react';
-import { Bar, BarChart, CartesianGrid, Line, LineChart, Pie, PieChart, ReferenceLine, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Line, LineChart, Pie, PieChart, ReferenceArea, ReferenceLine, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
 import { EmptyState } from '@/components/states';
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -84,9 +84,20 @@ export function ReportResult({
 }
 
 /**
+ * Selo do mês-base (relatorios §5.6): o texto diz qual é o mês, e a cor só reforça — o destaque
+ * não pode depender só do fundo (desktop §7.3).
+ *
+ * @return O selo.
+ */
+function BaseMonthBadge(): ReactNode {
+    return <span className="ml-1.5 inline-block rounded-8 bg-accent px-1.5 text-12 font-medium whitespace-nowrap text-on-accent">{REPORT_BASE_MONTH_LABEL}</span>;
+}
+
+/**
  * A tabela agrupada: uma linha por grupo da primeira divisão, uma coluna por grupo da segunda e
  * os totais na última coluna e no rodapé. Números à direita e com algarismos tabulares
- * (desktop §7.4).
+ * (desktop §7.4). Numa janela de vários meses, a linha ou a coluna do mês-base tem o fundo `soft`
+ * e o selo no rótulo (relatorios §5.6).
  *
  * @param props.table Tabela pronta do `client`.
  * @param props.name Nome do relatório.
@@ -100,8 +111,9 @@ function ResultTable({ table, name }: { readonly table: ReportTableView; readonl
                     <TableRow className="bg-surface2 hover:bg-surface2">
                         <TableHead className="px-4">{table.rowHeader}</TableHead>
                         {table.columns.map((column) => (
-                            <TableHead key={column.key} className="text-right">
+                            <TableHead key={column.key} className={cn('text-right', column.highlighted && 'bg-soft text-soft-ink')}>
                                 {column.label}
+                                {column.highlighted && <BaseMonthBadge />}
                             </TableHead>
                         ))}
                         <TableHead className="px-4 text-right">{table.totalHeader}</TableHead>
@@ -109,10 +121,13 @@ function ResultTable({ table, name }: { readonly table: ReportTableView; readonl
                 </TableHeader>
                 <TableBody>
                     {table.rows.map((row) => (
-                        <TableRow key={row.key} className="border-line2 tabular-nums">
-                            <TableCell className="px-4">{row.label}</TableCell>
+                        <TableRow key={row.key} className={cn('border-line2 tabular-nums', row.highlighted && 'bg-soft font-medium text-soft-ink hover:bg-soft')}>
+                            <TableCell className="px-4">
+                                {row.label}
+                                {row.highlighted && <BaseMonthBadge />}
+                            </TableCell>
                             {row.cells.map((cell, index) => (
-                                <TableCell key={table.columns[index]?.key ?? index} className="text-right">
+                                <TableCell key={table.columns[index]?.key ?? index} className={cn('text-right', table.columns[index]?.highlighted === true && 'bg-soft text-soft-ink')}>
                                     {cell}
                                     <Change change={row.cellChanges[index] ?? null} />
                                 </TableCell>
@@ -128,7 +143,7 @@ function ResultTable({ table, name }: { readonly table: ReportTableView; readonl
                     <TableRow className="font-semibold tabular-nums hover:bg-surface2">
                         <TableCell className="px-4">{table.footerLabel}</TableCell>
                         {table.columnTotals.map((total, index) => (
-                            <TableCell key={table.columns[index]?.key ?? index} className="text-right">
+                            <TableCell key={table.columns[index]?.key ?? index} className={cn('text-right', table.columns[index]?.highlighted === true && 'bg-soft text-soft-ink')}>
                                 {total}
                                 <Change change={table.columnTotalChanges[index] ?? null} />
                             </TableCell>
@@ -176,7 +191,8 @@ function Change({ change }: { readonly change: ReportChange | null }): ReactNode
  * linha, uma série por grupo da segunda divisão. O valor exato fica na dica e na tabela; a linha
  * do zero aparece quando algum valor fica negativo. O eixo é pela chave do grupo, e não pelo
  * rótulo, porque o Recharts junta categorias de mesmo texto: dois "jan" numa janela de 13 meses
- * mostravam os números de um ano nos dois.
+ * mostravam os números de um ano nos dois. O mês-base de uma janela de vários meses ganha uma faixa
+ * atrás do ponto, com o nome escrito (relatorios §5.6); quando os meses são as séries, a legenda o diz.
  *
  * @param props.chart Gráfico pronto do `client`.
  * @param props.measure Medida, que decide como a dica formata o número.
@@ -201,6 +217,17 @@ export function ResultChart({ chart, measure, name, currency }: { readonly chart
     const legend = chart.series.length > 1 ? <ChartLegend content={<ChartLegendContent />} /> : null;
     const data = [...chart.data];
     const aria = `Gráfico de ${name}; os valores estão na tabela`;
+    // A faixa entra antes das séries para ficar atrás delas; num eixo de categorias, x1 = x2 cobre a faixa inteira do mês.
+    const baseMonth = chart.highlightedGroup === null ? null : (
+        <ReferenceArea
+            x1={chart.highlightedGroup}
+            x2={chart.highlightedGroup}
+            fill="var(--soft)"
+            fillOpacity={1}
+            ifOverflow="extendDomain"
+            label={{ value: REPORT_BASE_MONTH_LABEL, position: 'insideTop', fill: 'var(--soft-ink)', fontSize: 12 }}
+        />
+    );
     if (chart.kind === 'line') {
         return (
             <div className="px-4 pb-4">
@@ -209,6 +236,7 @@ export function ResultChart({ chart, measure, name, currency }: { readonly chart
                         <CartesianGrid vertical={false} />
                         <XAxis dataKey="group" tickFormatter={labelOf} tickLine={false} axisLine={{ stroke: 'var(--color-line)' }} interval="preserveStartEnd" />
                         <YAxis hide domain={chart.hasNegative ? ['auto', 'auto'] : [0, 'auto']} />
+                        {baseMonth}
                         {chart.hasNegative && <ReferenceLine y={0} stroke="var(--color-line)" />}
                         {tooltip}
                         {legend}
@@ -244,6 +272,7 @@ export function ResultChart({ chart, measure, name, currency }: { readonly chart
                 <BarChart data={data} barCategoryGap="20%" margin={{ top: 4, right: 8, bottom: 0, left: 8 }}>
                     <XAxis dataKey="group" tickFormatter={labelOf} tickLine={false} axisLine={{ stroke: 'var(--color-line)' }} interval="preserveStartEnd" />
                     <YAxis hide domain={chart.hasNegative ? ['auto', 'auto'] : [0, 'auto']} />
+                    {baseMonth}
                     {chart.hasNegative && <ReferenceLine y={0} stroke="var(--color-line)" />}
                     {tooltip}
                     {legend}
@@ -295,7 +324,10 @@ function ResultPie({ pie, measure, name, currency }: { readonly pie: ReportPieVi
                 {pie.slices.map((slice) => (
                     <li key={slice.key} className="flex items-center gap-2 tabular-nums">
                         <span aria-hidden="true" className="size-2.5 shrink-0 rounded-2" style={{ backgroundColor: `var(--${SERIES_COLORS[slice.color] ?? 'accent'})` }} />
-                        <span className="min-w-0 flex-1 truncate text-ink">{slice.label}</span>
+                        <span className="min-w-0 flex-1 truncate text-ink">
+                            {slice.label}
+                            {slice.highlighted && <BaseMonthBadge />}
+                        </span>
                         <span className="whitespace-nowrap text-ink2">{formatValue(slice.value)}</span>
                         <span className="w-14 text-right font-medium text-ink">{slice.share}</span>
                     </li>

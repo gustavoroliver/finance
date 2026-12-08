@@ -34,6 +34,8 @@ export interface ReportResultResponse {
     /** Primeiro e último mês da janela, `YYYY-MM`. */
     readonly from: string;
     readonly to: string;
+    /** Mês-base da janela (o de referência ou o fixo), `YYYY-MM`, que a tela destaca (relatorios §5.6). */
+    readonly base: string;
     readonly measure: ReportMeasure;
     readonly primary: ReportAxisResponse;
     readonly secondary: ReportAxisResponse | null;
@@ -79,6 +81,7 @@ export function toReportResultResponse(result: ReportResult): ReportResultRespon
     return {
         from: result.window.from.toString(),
         to: result.window.to.toString(),
+        base: result.window.base.toString(),
         measure: result.measure,
         primary: toAxis(result.primary),
         secondary: result.secondary === null ? null : toAxis(result.secondary),

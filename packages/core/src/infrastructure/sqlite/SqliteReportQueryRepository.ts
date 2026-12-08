@@ -82,6 +82,15 @@ const LIVE_TAG_LINKS_SQL = `
     JOIN tags g ON g.id = tt.tag_id AND g.deleted_at IS NULL AND g.profile_id = :profileId
     WHERE tt.deleted_at IS NULL`;
 
+/**
+ * Alias da regra de recorrência que o filtro de periodicidade junta (A9). É próprio, e não o da
+ * dimensão, porque a recorrência pode ser filtro e dimensão na mesma consulta.
+ */
+const RECURRENCE_FILTER_ALIAS = 'rf';
+
+/** Junção da regra de recorrência do filtro: `LEFT`, para que a avulsa continue na consulta. */
+const RECURRENCE_FILTER_JOIN_SQL = `LEFT JOIN recurrences ${RECURRENCE_FILTER_ALIAS} ON ${RECURRENCE_FILTER_ALIAS}.id = t.recurrence_id`;
+
 /** Como cada dimensão vira chave e rótulo no `SELECT`, e o que ela precisa juntar. */
 interface DimensionSql {
     readonly key: string;
@@ -186,7 +195,11 @@ export class SqliteReportQueryRepository implements ReportQueryRepository {
         const where = filterSql(scope, params, flow);
         const parts = dimensions.map((dimension, index) => dimensionSql(dimension, scope.filter.period.basis, `d${String(index)}`, flow));
         const select = parts.flatMap((part, index) => [`${part.key} AS key${String(index)}`, `MAX(${part.label}) AS label${String(index)}`]);
-        const joins = [...(flow ? [FLOW_JOIN_SQL] : []), ...parts.flatMap((part) => (part.join === null ? [] : [part.join]))];
+        const joins = [
+            ...(flow ? [FLOW_JOIN_SQL] : []),
+            ...(scope.filter.recurrences.length > 0 ? [RECURRENCE_FILTER_JOIN_SQL] : []),
+            ...parts.flatMap((part) => (part.join === null ? [] : [part.join])),
+        ];
         const groupBy = parts.length === 0 ? '' : `GROUP BY ${parts.map((_, index) => `key${String(index)}`).join(', ')}`;
         // Com os movimentos, a transferência entre contas do perfil está em duas linhas: a soma
         // delas é o efeito líquido, mas a quantidade conta a transação uma vez.
@@ -227,7 +240,8 @@ export class SqliteReportQueryRepository implements ReportQueryRepository {
  * categoria, as tags e a meta dela são de lá: um filtro por esses cadastros não a inclui.
  * Regra de negócio (Relatórios, L8): com os movimentos, a conta e o cartão filtram cada perna, e
  * não a transação — a chegada de uma transferência interna é da conta de destino e só entra
- * quando essa conta está escolhida.
+ * quando essa conta está escolhida. A periodicidade (A9) pede a junção `RECURRENCE_FILTER_JOIN_SQL`,
+ * que a consulta acrescenta quando o filtro a tem.
  *
  * @param scope Perfil, filtro e meses.
  * @param params Onde os parâmetros da condição são registrados.
@@ -261,6 +275,11 @@ function filterSql(scope: ReportQueryScope, params: SqlParamBag, flow: boolean):
     ];
     if (sourceParts.length > 0) {
         conditions.push(`(${sourceParts.join(' OR ')})`);
+    }
+    if (filter.recurrences.length > 0) {
+        // Regra de negócio (Relatórios, A9): a periodicidade usa a mesma classificação da dimensão
+        // de recorrência (L6), para que filtrar "parceladas" e agrupar por recorrência nunca discordem.
+        conditions.push(`${recurrenceGroupSql(RECURRENCE_FILTER_ALIAS)} IN (${params.list('recurrence', filter.recurrences)})`);
     }
     if (filter.tagIds.length > 0) {
         conditions.push(tagFilterSql(filter, params));

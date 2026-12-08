@@ -16,8 +16,9 @@ const TAG = TagId('00000000-0000-4000-8000-000000000001');
  */
 function filterProps(overrides: Partial<ReportFilterProps> = {}): ReportFilterProps {
     return {
-        period: { anchor: { kind: 'reference' }, previousMonths: 0, basis: 'payment' },
+        period: { anchor: { kind: 'reference' }, previousMonths: 0, nextMonths: 0, basis: 'payment' },
         types: [],
+        recurrences: [],
         categoryIds: [],
         subCategoryIds: [],
         accountIds: [],
@@ -61,21 +62,39 @@ function aggregation(overrides: Partial<ReportAggregation>): ReportAggregation {
 
 describe('janela do relatório (relatorios §4.1)', () => {
     it('Regra de negócio (Relatórios, F1 e F2): termina no mês de referência e volta os meses anteriores, virando o ano', () => {
-        const filter = ReportFilter.create(filterProps({ period: { anchor: { kind: 'reference' }, previousMonths: 2, basis: 'due' } }));
+        const filter = ReportFilter.create(filterProps({ period: { anchor: { kind: 'reference' }, previousMonths: 2, nextMonths: 0, basis: 'due' } }));
         const window = filter.windowFor(YearMonth.parse('2026-01'));
         expect([window.from.toString(), window.to.toString()]).toEqual(['2025-11', '2026-01']);
     });
 
     it('o mês fixo ignora o mês de referência', () => {
-        const filter = ReportFilter.create(filterProps({ period: { anchor: { kind: 'fixed', month: YearMonth.parse('2025-12') }, previousMonths: 11, basis: 'payment' } }));
+        const filter = ReportFilter.create(filterProps({ period: { anchor: { kind: 'fixed', month: YearMonth.parse('2025-12') }, previousMonths: 11, nextMonths: 0, basis: 'payment' } }));
         const window = filter.windowFor(YearMonth.parse('2026-10'));
         expect([window.from.toString(), window.to.toString()]).toEqual(['2025-01', '2025-12']);
     });
 
+    it('Regra de negócio (Relatórios, F2): os meses seguintes avançam a partir do mês-base, virando o ano', () => {
+        const filter = ReportFilter.create(filterProps({ period: { anchor: { kind: 'reference' }, previousMonths: 1, nextMonths: 3, basis: 'due' } }));
+        const window = filter.windowFor(YearMonth.parse('2026-11'));
+        expect([window.from.toString(), window.to.toString(), window.base.toString()]).toEqual(['2026-10', '2027-02', '2026-11']);
+        const fixed = ReportFilter.create(filterProps({ period: { anchor: { kind: 'fixed', month: YearMonth.parse('2026-01') }, previousMonths: 0, nextMonths: 11, basis: 'due' } }));
+        const year = fixed.windowFor(YearMonth.parse('2030-06'));
+        expect([year.from.toString(), year.to.toString(), year.base.toString()]).toEqual(['2026-01', '2026-12', '2026-01']);
+    });
+
+    it('Regra de negócio (Relatórios, F2): o teto de 36 meses vale para anteriores e seguintes somados', () => {
+        const period = (previousMonths: number, nextMonths: number): ReportFilterProps['period'] => ({ anchor: { kind: 'reference' }, previousMonths, nextMonths, basis: 'due' });
+        expect(() => ReportFilter.create(filterProps({ period: period(0, 35) }))).not.toThrow();
+        expect(() => ReportFilter.create(filterProps({ period: period(20, 15) }))).not.toThrow();
+        expect(() => ReportFilter.create(filterProps({ period: period(20, 16) }))).toThrow(/passa de 36 meses/);
+        expect(() => ReportFilter.create(filterProps({ period: period(0, 36) }))).toThrow(/meses seguintes/);
+        expect(() => ReportFilter.create(filterProps({ period: period(0, -1) }))).toThrow(/meses seguintes/);
+    });
+
     it('aceita de 0 a 35 meses anteriores e recusa fora disso', () => {
-        expect(() => ReportFilter.create(filterProps({ period: { anchor: { kind: 'reference' }, previousMonths: 35, basis: 'payment' } }))).not.toThrow();
-        expect(() => ReportFilter.create(filterProps({ period: { anchor: { kind: 'reference' }, previousMonths: 36, basis: 'payment' } }))).toThrow(/meses anteriores/);
-        expect(() => ReportFilter.create(filterProps({ period: { anchor: { kind: 'reference' }, previousMonths: 1.5, basis: 'payment' } }))).toThrow(/meses anteriores/);
+        expect(() => ReportFilter.create(filterProps({ period: { anchor: { kind: 'reference' }, previousMonths: 35, nextMonths: 0, basis: 'payment' } }))).not.toThrow();
+        expect(() => ReportFilter.create(filterProps({ period: { anchor: { kind: 'reference' }, previousMonths: 36, nextMonths: 0, basis: 'payment' } }))).toThrow(/meses anteriores/);
+        expect(() => ReportFilter.create(filterProps({ period: { anchor: { kind: 'reference' }, previousMonths: 1.5, nextMonths: 0, basis: 'payment' } }))).toThrow(/meses anteriores/);
     });
 });
 
@@ -86,8 +105,9 @@ describe('filtro e formato', () => {
     });
 
     it('tira as repetições das listas', () => {
-        const filter = ReportFilter.create(filterProps({ types: ['expense', 'expense', 'income'], tagIds: [TAG, TAG] }));
+        const filter = ReportFilter.create(filterProps({ types: ['expense', 'expense', 'income'], recurrences: ['single', 'single'], tagIds: [TAG, TAG] }));
         expect(filter.types).toEqual(['expense', 'income']);
+        expect(filter.recurrences).toEqual(['single']);
         expect(filter.tagIds).toEqual([TAG]);
     });
 
@@ -100,7 +120,7 @@ describe('filtro e formato', () => {
 });
 
 describe('montagem do resultado (relatorios §5)', () => {
-    const window = { from: YearMonth.parse('2026-08'), to: YearMonth.parse('2026-10') };
+    const window = { from: YearMonth.parse('2026-08'), to: YearMonth.parse('2026-10'), base: YearMonth.parse('2026-10') };
 
     it('Regra de negócio (Relatórios, Ordem): o mês traz todos os meses da janela, inclusive os sem lançamento', () => {
         const months = [row(['2026-08'], 100), row(['2026-10'], 50)];

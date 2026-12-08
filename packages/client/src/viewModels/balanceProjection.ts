@@ -81,11 +81,11 @@ export function buildBalanceProjectionView(response: BalanceProjectionResponse):
     const current = response.points[0]?.period;
     const series = hasRange
         ? [
-            { key: 's0', label: 'Saldo projetado', color: 0 },
-            { key: 's1', label: 'Cenário pessimista', color: 1 },
-            { key: 's2', label: 'Cenário otimista', color: 2 },
+            { key: 's0', label: 'Saldo projetado', color: 0, highlighted: false },
+            { key: 's1', label: 'Cenário pessimista', color: 1, highlighted: false },
+            { key: 's2', label: 'Cenário otimista', color: 2, highlighted: false },
         ]
-        : [{ key: 's0', label: 'Saldo projetado', color: 0 }];
+        : [{ key: 's0', label: 'Saldo projetado', color: 0, highlighted: false }];
     const data = [
         { group: 'today', label: 'Hoje', s0: response.start.amount, ...(hasRange ? { s1: response.start.amount, s2: response.start.amount } : {}) },
         ...response.points.map((point) => ({
@@ -111,7 +111,7 @@ export function buildBalanceProjectionView(response: BalanceProjectionResponse):
                 tone: 'neutral',
             },
         ],
-        chart: { kind: 'line', horizontal: false, data, series, hasNegative: data.some((point) => Math.min(point.s0, point.s1 ?? 0) < 0) },
+        chart: { kind: 'line', horizontal: false, data, series, hasNegative: data.some((point) => Math.min(point.s0, point.s1 ?? 0) < 0), highlightedGroup: null },
         projection: response.points.map((point) => ({
             period: point.period,
             label: point.period === current ? `${formatMonthShort(point.period)} (fim do mês)` : formatMonthShort(point.period),

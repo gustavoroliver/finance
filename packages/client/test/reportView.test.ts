@@ -1,6 +1,6 @@
 import type { ReportFigureResponse, ReportResultResponse } from '@finance/core';
 import { describe, expect, it } from 'vitest';
-import { buildReportView, REPORT_CHART_MAX_SERIES, reportGroupLabel } from '../src/index.ts';
+import { buildReportView, REPORT_CHART_MAX_SERIES, reportGroupLabel, type ReportView } from '../src/index.ts';
 import { ClientWorld } from './support/ClientWorld.ts';
 
 /**
@@ -21,6 +21,7 @@ function byMonthAndTag(columns: number): ReportResultResponse {
     return {
         from: '2026-09',
         to: '2026-10',
+        base: '2026-10',
         measure: 'sum',
         primary: { dimension: 'month', groups: [{ key: '2026-09', label: null }, { key: '2026-10', label: null }] },
         secondary: { dimension: 'tag', groups },
@@ -49,6 +50,65 @@ describe('rótulos dos grupos', () => {
     });
 });
 
+describe('destaque do mês-base (relatorios §5.6)', () => {
+    /**
+     * @param view Tela montada.
+     * @return As chaves das linhas e das colunas destacadas.
+     */
+    function highlighted(view: ReportView): { readonly rows: readonly string[]; readonly columns: readonly string[] } {
+        return {
+            rows: view.table.rows.filter((row) => row.highlighted).map((row) => row.key),
+            columns: view.table.columns.filter((column) => column.highlighted).map((column) => column.key),
+        };
+    }
+
+    /** Três meses, com o mês-base no meio — meses anteriores e seguintes. */
+    const middle: ReportResultResponse = {
+        ...byMonthAndTag(1),
+        from: '2026-09',
+        to: '2026-11',
+        base: '2026-10',
+        primary: { dimension: 'month', groups: ['2026-09', '2026-10', '2026-11'].map((key) => ({ key, label: null })) },
+        secondary: null,
+        rows: ['2026-09', '2026-10', '2026-11'].map((key) => ({ group: { key, label: null }, cells: [], total: figure(10) })),
+        columnTotals: [],
+        total: figure(30, 3),
+        overlapping: false,
+    };
+
+    it('Regra de negócio (Relatórios, §5.6): numa janela de vários meses, destaca a linha e o ponto do mês-base', () => {
+        const view = buildReportView(middle, 'bar');
+        expect(highlighted(view)).toEqual({ rows: ['2026-10'], columns: [] });
+        expect(view.chart?.highlightedGroup).toBe('2026-10');
+    });
+
+    it('com os meses nas colunas ou nas séries, destaca a coluna e diz "mês-base" na legenda', () => {
+        const columns: ReportResultResponse = {
+            ...middle,
+            primary: { dimension: 'category', groups: [{ key: 'c', label: 'Mercado' }] },
+            secondary: middle.primary,
+            rows: [{ group: { key: 'c', label: 'Mercado' }, cells: [figure(10), figure(10), figure(10)], total: figure(30, 3) }],
+            columnTotals: [figure(10), figure(10), figure(10)],
+        };
+        expect(highlighted(buildReportView(columns, 'table'))).toEqual({ rows: [], columns: ['2026-10'] });
+        const chart = buildReportView(columns, 'line').chart;
+        expect(chart?.series.filter((series) => series.highlighted).map((series) => series.label)).toEqual(['out/2026 (mês-base)']);
+        expect(chart?.highlightedGroup).toBeNull();
+    });
+
+    it('na pizza por mês, a fatia do mês-base', () => {
+        expect(buildReportView(middle, 'pie').pie?.slices.filter((slice) => slice.highlighted).map((slice) => slice.label)).toEqual(['out/2026']);
+    });
+
+    it('não destaca com um mês só, nem quando o mês não é uma das divisões', () => {
+        const single: ReportResultResponse = { ...middle, from: '2026-10', to: '2026-10', primary: { dimension: 'month', groups: [{ key: '2026-10', label: null }] }, rows: [{ group: { key: '2026-10', label: null }, cells: [], total: figure(10) }] };
+        expect(highlighted(buildReportView(single, 'table'))).toEqual({ rows: [], columns: [] });
+        expect(buildReportView(single, 'bar').chart?.highlightedGroup).toBeNull();
+        const byCategory: ReportResultResponse = { ...middle, primary: { dimension: 'category', groups: [{ key: 'c', label: 'Mercado' }] }, rows: [{ group: { key: 'c', label: 'Mercado' }, cells: [], total: figure(30, 3) }] };
+        expect(highlighted(buildReportView(byCategory, 'table'))).toEqual({ rows: [], columns: [] });
+    });
+});
+
 describe('visualização do resultado (relatorios §5)', () => {
     it('monta a tabela e o gráfico de uma divisão a partir do núcleo real', async () => {
         const world = new ClientWorld();
@@ -64,9 +124,9 @@ describe('visualização do resultado (relatorios §5)', () => {
             rowHeader: 'Mês',
             columns: [],
             rows: [
-                { key: '2026-08', label: 'ago/2026', cells: [], total: 'R$ 120,00', cellChanges: [], totalChange: null },
-                { key: '2026-09', label: 'set/2026', cells: [], total: 'R$ 0,00', cellChanges: [], totalChange: null },
-                { key: '2026-10', label: 'out/2026', cells: [], total: 'R$ 2.787,32', cellChanges: [], totalChange: null },
+                { key: '2026-08', label: 'ago/2026', cells: [], total: 'R$ 120,00', cellChanges: [], totalChange: null, highlighted: false },
+                { key: '2026-09', label: 'set/2026', cells: [], total: 'R$ 0,00', cellChanges: [], totalChange: null, highlighted: false },
+                { key: '2026-10', label: 'out/2026', cells: [], total: 'R$ 2.787,32', cellChanges: [], totalChange: null, highlighted: true },
             ],
             columnTotals: [],
             columnTotalChanges: [],
@@ -82,8 +142,10 @@ describe('visualização do resultado (relatorios §5)', () => {
                 { group: '2026-09', label: 'set', s0: 0 },
                 { group: '2026-10', label: 'out', s0: 2787.32 },
             ],
-            series: [{ key: 's0', label: 'Soma dos valores', color: 0 }],
+            series: [{ key: 's0', label: 'Soma dos valores', color: 0, highlighted: false }],
             hasNegative: false,
+            // O núcleo devolve o mês de referência como mês-base: o último da janela, destacado.
+            highlightedGroup: '2026-10',
         });
         expect(view.empty).toBe(false);
         expect(view.overlapNote).toBeNull();
@@ -157,11 +219,11 @@ describe('visualização do resultado (relatorios §5)', () => {
         const view = buildReportView(result, 'pie');
         expect(view.chart).toBeNull();
         expect(view.pie?.slices).toEqual([
-            { key: 's0', label: 'Moradia', value: 600, share: '60,0%', color: 0 },
-            { key: 's1', label: 'Mercado', value: 300, share: '30,0%', color: 1 },
-            { key: 's2', label: 'Lazer', value: 50, share: '5,0%', color: 2 },
-            { key: 's3', label: 'Saúde', value: 30, share: '3,0%', color: 3 },
-            { key: 's4', label: 'Outros', value: 20, share: '2,0%', color: 4 },
+            { key: 's0', label: 'Moradia', value: 600, share: '60,0%', color: 0, highlighted: false },
+            { key: 's1', label: 'Mercado', value: 300, share: '30,0%', color: 1, highlighted: false },
+            { key: 's2', label: 'Lazer', value: 50, share: '5,0%', color: 2, highlighted: false },
+            { key: 's3', label: 'Saúde', value: 30, share: '3,0%', color: 3, highlighted: false },
+            { key: 's4', label: 'Outros', value: 20, share: '2,0%', color: 4, highlighted: false },
         ]);
         expect(view.seriesNote).toMatch(/Outros/);
         expect(view.pieNote).toMatch(/negativa/);

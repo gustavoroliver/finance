@@ -176,6 +176,28 @@ describe('execução do relatório — filtros (relatorios §4.2)', () => {
         expect(byRecurrence.total.total.amount).toBe(2030);
     });
 
+    it('Regra de negócio (Relatórios, A9): a periodicidade filtra fixas, parceladas e avulsas, uma ou várias', async () => {
+        const s = await scene();
+        const base = { profileId: s.profileId, subCategoryId: s.rent };
+        const account = { kind: 'account', accountId: s.accountId } as const;
+        await s.world.create(base, { source: account, name: 'Streaming', value: 40, dueDate: '2026-10-08', repeat: { kind: 'fixed', frequency: 'monthly', endAt: null } });
+        await s.world.create(base, { source: account, name: 'Geladeira', value: 900, dueDate: '2026-10-15', repeat: { kind: 'installments', frequency: 'monthly', installments: 3, valueType: 'total' } });
+        const total = async (recurrences: ('fixed' | 'installments' | 'single')[]): Promise<number> =>
+            (await preview(s.world, s.profileId, october('due', { types: ['expense'], recurrences }), BY_SUBCATEGORY)).total.total.amount;
+        expect(await total(['fixed'])).toBe(40);
+        expect(await total(['installments'])).toBe(300);
+        expect(await total(['single'])).toBe(1690);
+        expect(await total(['fixed', 'installments'])).toBe(340);
+        expect(await total(['fixed', 'installments', 'single'])).toBe(2030);
+        expect(await total([])).toBe(2030);
+        // Filtro e dimensão juntos usam junções próprias e concordam.
+        const byRecurrence = await preview(s.world, s.profileId, october('due', { types: ['expense'], recurrences: ['installments', 'single'] }), { format: 'table', primary: 'recurrence' });
+        expect(lines(byRecurrence)).toEqual([
+            ['installments', null, 300, 1],
+            ['single', null, 1690, 4],
+        ]);
+    });
+
     it('Regra de negócio (Relatórios, A8): o valor mínimo e o máximo são inclusivos e valem sobre o valor com sinal', async () => {
         const s = await scene();
         const noRefund = await preview(s.world, s.profileId, october('due', { types: ['expense'], minValue: 0, maxValue: 200 }), BY_SUBCATEGORY);
@@ -290,10 +312,29 @@ describe('execução do relatório — janela e formato', () => {
         ]);
     });
 
+    it('Regra de negócio (Relatórios, F2): os meses seguintes trazem os lançamentos futuros, como as próximas parcelas', async () => {
+        const s = await scene();
+        const account = { kind: 'account', accountId: s.accountId } as const;
+        await s.world.create({ profileId: s.profileId, subCategoryId: s.rent }, { source: account, name: 'Geladeira', value: 900, dueDate: '2026-10-15', repeat: { kind: 'installments', frequency: 'monthly', installments: 3, valueType: 'total' } });
+        const result = await preview(
+            s.world,
+            s.profileId,
+            { period: { anchor: { kind: 'reference' }, previousMonths: 0, nextMonths: 3, basis: 'due' }, recurrences: ['installments'] },
+            { format: 'bar', primary: 'month' },
+        );
+        expect([result.from, result.to, result.base]).toEqual(['2026-10', '2027-01', '2026-10']);
+        expect(lines(result)).toEqual([
+            ['2026-10', null, 300, 1],
+            ['2026-11', null, 300, 1],
+            ['2026-12', null, 300, 1],
+            ['2027-01', null, 0, 0],
+        ]);
+    });
+
     it('Regra de negócio (Relatórios, F1): o mês fixo ignora o mês de referência da tela', async () => {
         const s = await scene();
         const result = await preview(s.world, s.profileId, { period: { anchor: { kind: 'fixed', month: '2026-09' }, basis: 'due' } }, BY_SUBCATEGORY, '2027-03');
-        expect([result.from, result.to]).toEqual(['2026-09', '2026-09']);
+        expect([result.from, result.to, result.base]).toEqual(['2026-09', '2026-09', '2026-09']);
         expect(lines(result)).toEqual([[s.supermarket, 'Supermercado', 300, 1]]);
     });
 

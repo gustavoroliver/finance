@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { REPORT_DATE_BASES, REPORT_MAX_PREVIOUS_MONTHS, REPORT_STATUS_FILTERS, REPORT_TAG_MATCHES, type ReportFilterProps } from '../domain/report/ReportFilter.ts';
-import { REPORT_DIMENSIONS, REPORT_FORMATS, REPORT_MEASURES, type ReportLayoutProps } from '../domain/report/ReportLayout.ts';
+import { REPORT_DATE_BASES, REPORT_MAX_EXTRA_MONTHS, REPORT_STATUS_FILTERS, REPORT_TAG_MATCHES, type ReportFilterProps } from '../domain/report/ReportFilter.ts';
+import { REPORT_DIMENSIONS, REPORT_FORMATS, REPORT_MEASURES, REPORT_RECURRENCE_GROUPS, type ReportLayoutProps } from '../domain/report/ReportLayout.ts';
 import { REPORT_NAME_MAX_LENGTH } from '../domain/report/ReportDefinition.ts';
 import { AccountId, CategoryId, CreditCardId, GoalId, PartnerId, ProfileId, ReportDefinitionId, SubCategoryId, TagId } from '../domain/shared/ids.ts';
 import { TRANSACTION_TYPES } from '../domain/transaction/TransactionType.ts';
@@ -21,25 +21,32 @@ function idList<T>(parse: (raw: string) => T): z.ZodDefault<z.ZodArray<z.ZodType
     return z.array(parsedText(parse)).max(REPORT_LIST_MAX).default([]);
 }
 
-/** Intervalo de tempo (relatorios §4.1): mês final, meses anteriores e a data que decide o mês. */
+/**
+ * Intervalo de tempo (relatorios §4.1): mês-base, meses anteriores e seguintes e a data que decide
+ * o mês. Os meses seguintes têm padrão 0 para que a definição gravada antes deles continue lendo na
+ * `version: 1`; a soma dos dois lados é conferida pelo `ReportFilter.create`.
+ */
 const reportPeriodSchema = z.strictObject({
     anchor: z.discriminatedUnion('kind', [
         z.strictObject({ kind: z.literal('reference') }),
         z.strictObject({ kind: z.literal('fixed'), month: yearMonthField }),
     ]),
-    previousMonths: z.number().int().min(0).max(REPORT_MAX_PREVIOUS_MONTHS).default(0),
+    previousMonths: z.number().int().min(0).max(REPORT_MAX_EXTRA_MONTHS).default(0),
+    nextMonths: z.number().int().min(0).max(REPORT_MAX_EXTRA_MONTHS).default(0),
     basis: z.enum(REPORT_DATE_BASES).default('payment'),
 });
 
 /**
  * Filtro do relatório. É também o schema que lê o JSON gravado (relatorios §6), por isso
  * produz as props do domínio, e não um comando: o `ReportFilter.create` repete os invariantes que
- * relacionam campos (mínimo ≤ máximo) nos dois caminhos.
+ * relacionam campos (mínimo ≤ máximo, a soma dos meses) nos dois caminhos. A periodicidade (A9)
+ * tem padrão vazio, que não restringe, para que a definição gravada antes dela leia igual.
  */
 export const reportFilterSchema = z
     .strictObject({
         period: reportPeriodSchema,
         types: z.array(z.enum(TRANSACTION_TYPES)).max(TRANSACTION_TYPES.length * 2).default([]),
+        recurrences: z.array(z.enum(REPORT_RECURRENCE_GROUPS)).max(REPORT_RECURRENCE_GROUPS.length * 2).default([]),
         categoryIds: idList(CategoryId),
         subCategoryIds: idList(SubCategoryId),
         accountIds: idList(AccountId),
@@ -53,8 +60,9 @@ export const reportFilterSchema = z
         maxValue: moneyField.nullable().default(null),
     })
     .transform((data): ReportFilterProps => ({
-        period: { anchor: data.period.anchor, previousMonths: data.period.previousMonths, basis: data.period.basis },
+        period: { anchor: data.period.anchor, previousMonths: data.period.previousMonths, nextMonths: data.period.nextMonths, basis: data.period.basis },
         types: data.types,
+        recurrences: data.recurrences,
         categoryIds: data.categoryIds,
         subCategoryIds: data.subCategoryIds,
         accountIds: data.accountIds,

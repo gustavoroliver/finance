@@ -1,5 +1,6 @@
 import {
     describeReportAnalysis,
+    describeReportNextMonths,
     draftFromDefinition,
     emptyReportDraft,
     formatTransactionType,
@@ -9,6 +10,7 @@ import {
     REPORT_DIMENSION_LABELS,
     REPORT_FORMAT_LABELS,
     REPORT_MEASURE_LABELS,
+    REPORT_RECURRENCE_LABELS,
     REPORT_STATUS_LABELS,
     REPORT_TAG_MATCH_LABELS,
     reportDimensionsFor,
@@ -27,7 +29,10 @@ import {
     REPORT_DATE_BASES,
     REPORT_FORMATS,
     REPORT_MEASURES,
+    REPORT_MAX_EXTRA_MONTHS,
+    REPORT_MAX_WINDOW_MONTHS,
     REPORT_NAME_MAX_LENGTH,
+    REPORT_RECURRENCE_GROUPS,
     REPORT_STATUS_FILTERS,
     REPORT_TAG_MATCHES,
     type ReportDefinitionResponse,
@@ -54,6 +59,7 @@ import { useReportLookups } from './useReportLookups.ts';
 const FIELD_BY_CORE_FIELD: Readonly<Partial<Record<string, ReportDraftField>>> = {
     name: 'name',
     previousMonths: 'previousMonths',
+    nextMonths: 'nextMonths',
     minValue: 'minValue',
     maxValue: 'maxValue',
     secondary: 'secondary',
@@ -236,14 +242,40 @@ interface SectionProps {
     readonly onChange: (patch: Partial<ReportDraft>) => void;
 }
 
+/** Id da dica que os meses anteriores e os seguintes compartilham. */
+const MONTHS_HINT_ID = 'report-months-hint';
+
+/** Id do aviso dos meses seguintes pela data de pagamento. */
+const NEXT_MONTHS_WARNING_ID = 'report-next-warning';
+
 /**
- * Intervalo de tempo (relatorios §4.1): onde termina, quantos meses antes e qual data decide o
- * mês de cada lançamento.
+ * Os dois lados da janela têm uma dica só, embaixo dos dois, porque o teto é da soma (F2); o
+ * `fieldAria` apontaria para uma dica própria de cada campo, que não existe. Os meses seguintes
+ * ainda podem ter o aviso da data de pagamento, que o leitor de tela também precisa ouvir.
+ *
+ * @param id Id do campo.
+ * @param message Erro do campo, se houver.
+ * @param warning Se o aviso dos meses seguintes está à vista e descreve este campo.
+ * @return Os atributos de acessibilidade: o erro do campo quando há, ou a dica compartilhada (e o aviso).
+ */
+function monthsAria(id: string, message: string | undefined, warning = false): { readonly 'aria-invalid': boolean; readonly 'aria-describedby': string } {
+    if (message !== undefined) {
+        return { 'aria-invalid': true, 'aria-describedby': `${id}-error` };
+    }
+    return { 'aria-invalid': false, 'aria-describedby': warning ? `${MONTHS_HINT_ID} ${NEXT_MONTHS_WARNING_ID}` : MONTHS_HINT_ID };
+}
+
+/**
+ * Intervalo de tempo (relatorios §4.1): o mês-base, quantos meses antes e depois dele e qual data
+ * decide o mês de cada lançamento. Anteriores e seguintes ficam lado a lado porque dividem o mesmo
+ * teto de 36 meses (F2); o erro da soma aparece nos seguintes, e eles avisam quando a data de
+ * pagamento deixaria os meses futuros vazios (F3).
  *
  * @param props Rascunho, erros e a mudança.
  * @return A seção.
  */
 function PeriodSection({ draft, errors, onChange }: SectionProps): ReactNode {
+    const nextWarning = describeReportNextMonths(draft);
     return (
         <section aria-labelledby="report-period-title" className="flex flex-col gap-3">
             <div id="report-period-title">
@@ -251,7 +283,7 @@ function PeriodSection({ draft, errors, onChange }: SectionProps): ReactNode {
             </div>
             <SelectField
                 id="report-anchor"
-                label="Termina em"
+                label="Mês-base"
                 value={draft.anchor}
                 options={[
                     { value: 'reference', label: 'Mês de referência (acompanha a barra)' },
@@ -260,7 +292,7 @@ function PeriodSection({ draft, errors, onChange }: SectionProps): ReactNode {
                 onChange={(anchor) => { onChange({ anchor }); }}
             />
             {draft.anchor === 'fixed' && (
-                <Field id="report-fixed-month" label="Mês final" error={fieldError(errors.fixedMonth)}>
+                <Field id="report-fixed-month" label="Mês fixo" error={fieldError(errors.fixedMonth)}>
                     <Input
                         id="report-fixed-month"
                         type="month"
@@ -271,16 +303,38 @@ function PeriodSection({ draft, errors, onChange }: SectionProps): ReactNode {
                     />
                 </Field>
             )}
-            <Field id="report-previous" label="Meses anteriores" error={fieldError(errors.previousMonths)} hint="0 mostra só o mês final; até 35 (36 meses no total).">
-                <Input
-                    id="report-previous"
-                    inputMode="numeric"
-                    className="tabular-nums"
-                    value={draft.previousMonths}
-                    onChange={(event) => { onChange({ previousMonths: event.target.value.replace(/\D/g, '') }); }}
-                    {...fieldAria('report-previous', fieldError(errors.previousMonths), true)}
-                />
-            </Field>
+            <div className="flex flex-col gap-1.5">
+                <div className="grid grid-cols-2 gap-3">
+                    <Field id="report-previous" label="Meses anteriores" error={fieldError(errors.previousMonths)}>
+                        <Input
+                            id="report-previous"
+                            inputMode="numeric"
+                            className="tabular-nums"
+                            value={draft.previousMonths}
+                            onChange={(event) => { onChange({ previousMonths: event.target.value.replace(/\D/g, '') }); }}
+                            {...monthsAria('report-previous', errors.previousMonths)}
+                        />
+                    </Field>
+                    <Field id="report-next" label="Meses seguintes" error={fieldError(errors.nextMonths)}>
+                        <Input
+                            id="report-next"
+                            inputMode="numeric"
+                            className="tabular-nums"
+                            value={draft.nextMonths}
+                            onChange={(event) => { onChange({ nextMonths: event.target.value.replace(/\D/g, '') }); }}
+                            {...monthsAria('report-next', errors.nextMonths, nextWarning !== null)}
+                        />
+                    </Field>
+                </div>
+                <p id={MONTHS_HINT_ID} className="text-12 text-ink2">
+                    {`0 e 0 mostram só o mês-base; os dois somam até ${String(REPORT_MAX_EXTRA_MONTHS)} (${String(REPORT_MAX_WINDOW_MONTHS)} meses no total).`}
+                </p>
+                {nextWarning !== null && (
+                    <p id={NEXT_MONTHS_WARNING_ID} className="rounded-8 bg-warn-bg px-3 py-2 text-12 text-warn-ink">
+                        {nextWarning}
+                    </p>
+                )}
+            </div>
             <SelectField
                 id="report-basis"
                 label="Data que decide o mês"
@@ -340,6 +394,23 @@ function FilterSection({ draft, errors, lookups, onChange }: SectionProps & { re
                     ))}
                 </div>
                 <p className="text-12 text-ink2">Nenhum marcado inclui todos os tipos.</p>
+            </fieldset>
+            <fieldset className="flex flex-col gap-1.5 text-13">
+                <legend className="mb-1 text-muted">Periodicidade</legend>
+                <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                    {REPORT_RECURRENCE_GROUPS.map((recurrence) => (
+                        <label key={recurrence} className="flex items-center gap-1.5">
+                            <input
+                                type="checkbox"
+                                className="accent-accent"
+                                checked={draft.recurrences.includes(recurrence)}
+                                onChange={(event) => { onChange({ recurrences: event.target.checked ? [...draft.recurrences, recurrence] : draft.recurrences.filter((chosen) => chosen !== recurrence) }); }}
+                            />
+                            {REPORT_RECURRENCE_LABELS[recurrence]}
+                        </label>
+                    ))}
+                </div>
+                <p className="text-12 text-ink2">Nenhuma marcada inclui todas.</p>
             </fieldset>
             <MultiField
                 id="report-categories"

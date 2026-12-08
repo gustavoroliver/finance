@@ -15,8 +15,9 @@ function report(id: string, name: string): ReportDefinitionResponse {
         profileId: 'p',
         name,
         filter: {
-            period: { anchor: { kind: 'reference' }, previousMonths: 0, basis: 'payment' },
+            period: { anchor: { kind: 'reference' }, previousMonths: 0, nextMonths: 0, basis: 'payment' },
             types: [],
+            recurrences: [],
             categoryIds: [],
             subCategoryIds: [],
             accountIds: [],

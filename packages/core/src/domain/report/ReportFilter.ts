@@ -3,6 +3,7 @@ import type { AccountId, CategoryId, CreditCardId, GoalId, PartnerId, SubCategor
 import { MONEY_MAX_AMOUNT } from '../shared/Money.ts';
 import type { YearMonth } from '../shared/YearMonth.ts';
 import type { TransactionType } from '../transaction/TransactionType.ts';
+import type { ReportRecurrenceGroup } from './ReportLayout.ts';
 
 /**
  * Data da transação que decide em que mês ela cai no relatório (relatorios §4.1, F3):
@@ -25,14 +26,21 @@ export type ReportTagMatch = 'any' | 'all';
 export const REPORT_TAG_MATCHES: readonly ReportTagMatch[] = ['any', 'all'];
 
 /**
- * Regra de negócio (Relatórios, F2): a janela tem no máximo 36 meses — o mês final e até 35
- * anteriores. O limite existe para que um relatório salvo não vire, sem querer, uma varredura
- * do histórico inteiro a cada abertura, e para que o gráfico de linha continue legível.
+ * Regra de negócio (Relatórios, F2): a janela tem no máximo 36 meses — o mês-base e até 35
+ * meses anteriores e seguintes, somados. O limite existe para que um relatório salvo não vire,
+ * sem querer, uma varredura do histórico inteiro a cada abertura, e para que o gráfico de linha
+ * continue legível.
  */
-export const REPORT_MAX_PREVIOUS_MONTHS = 35;
+export const REPORT_MAX_WINDOW_MONTHS = 36;
 
 /**
- * Mês final da janela (relatorios §4.1, F1): o mês de referência da tela, que acompanha a
+ * Teto de meses anteriores ou de meses seguintes sozinhos: a janela inteira menos o mês-base.
+ * Existe à parte porque o schema da entrada confere cada campo antes de o domínio conferir a soma.
+ */
+export const REPORT_MAX_EXTRA_MONTHS = REPORT_MAX_WINDOW_MONTHS - 1;
+
+/**
+ * Mês-base da janela (relatorios §4.1, F1): o mês de referência da tela, que acompanha a
  * navegação, ou um mês fixo gravado na definição, que não acompanha.
  */
 export type ReportPeriodAnchor =
@@ -42,8 +50,10 @@ export type ReportPeriodAnchor =
 /** Intervalo de tempo do filtro, como o usuário o escolhe. */
 export interface ReportPeriod {
     readonly anchor: ReportPeriodAnchor;
-    /** Quantos meses antes do mês final entram, de 0 a `REPORT_MAX_PREVIOUS_MONTHS`. */
+    /** Quantos meses antes do mês-base entram (F2). */
     readonly previousMonths: number;
+    /** Quantos meses depois do mês-base entram (F2); somado a `previousMonths`, até 35. */
+    readonly nextMonths: number;
     readonly basis: ReportDateBasis;
 }
 
@@ -51,12 +61,19 @@ export interface ReportPeriod {
 export interface ReportWindow {
     readonly from: YearMonth;
     readonly to: YearMonth;
+    /**
+     * O mês-base (F1): o de referência ou o fixo. Vai junto da janela porque, com meses anteriores
+     * e seguintes, ele pode estar no meio dela, e a tela o destaca (relatorios §5.6).
+     */
+    readonly base: YearMonth;
 }
 
 /** Dados do filtro, ainda sem validar. Lista vazia não restringe (relatorios §4.2). */
 export interface ReportFilterProps {
     readonly period: ReportPeriod;
     readonly types: readonly TransactionType[];
+    /** Periodicidade (relatorios §4.2, A9): fixas, parceladas e avulsas; vazia inclui todas. */
+    readonly recurrences: readonly ReportRecurrenceGroup[];
     readonly categoryIds: readonly CategoryId[];
     readonly subCategoryIds: readonly SubCategoryId[];
     readonly accountIds: readonly AccountId[];
@@ -82,6 +99,7 @@ export interface ReportFilterProps {
 export class ReportFilter implements ReportFilterProps {
     public readonly period: ReportPeriod;
     public readonly types: readonly TransactionType[];
+    public readonly recurrences: readonly ReportRecurrenceGroup[];
     public readonly categoryIds: readonly CategoryId[];
     public readonly subCategoryIds: readonly SubCategoryId[];
     public readonly accountIds: readonly AccountId[];
@@ -101,6 +119,7 @@ export class ReportFilter implements ReportFilterProps {
     private constructor(props: ReportFilterProps) {
         this.period = Object.freeze({ ...props.period });
         this.types = Object.freeze([...props.types]);
+        this.recurrences = Object.freeze([...props.recurrences]);
         this.categoryIds = Object.freeze([...props.categoryIds]);
         this.subCategoryIds = Object.freeze([...props.subCategoryIds]);
         this.accountIds = Object.freeze([...props.accountIds]);
@@ -121,13 +140,17 @@ export class ReportFilter implements ReportFilterProps {
      *
      * @param props Filtro montado pela Request ou lido do JSON gravado.
      * @return O filtro validado.
-     * @throws {InvalidValueError} Quando os meses anteriores saem de 0 a 35, um valor-limite sai da
-     * faixa do dinheiro ou o mínimo passa do máximo.
+     * @throws {InvalidValueError} Quando os meses anteriores ou os seguintes saem de 0 a 35, a soma
+     * deles passa de 35, um valor-limite sai da faixa do dinheiro ou o mínimo passa do máximo.
      */
     public static create(props: ReportFilterProps): ReportFilter {
-        const { previousMonths } = props.period;
-        if (!Number.isInteger(previousMonths) || previousMonths < 0 || previousMonths > REPORT_MAX_PREVIOUS_MONTHS) {
-            throw new InvalidValueError('previousMonths', `meses anteriores fora da faixa 0–${REPORT_MAX_PREVIOUS_MONTHS}: ${previousMonths}`);
+        const { previousMonths, nextMonths } = props.period;
+        requireExtraMonths('previousMonths', 'meses anteriores', previousMonths);
+        requireExtraMonths('nextMonths', 'meses seguintes', nextMonths);
+        // Regra de negócio (Relatórios, F2): o teto de 36 meses vale para a janela inteira, e não
+        // para cada lado, senão 35 anteriores e 35 seguintes dariam 71 meses.
+        if (previousMonths + nextMonths > REPORT_MAX_EXTRA_MONTHS) {
+            throw new InvalidValueError('nextMonths', `a janela passa de ${String(REPORT_MAX_WINDOW_MONTHS)} meses: ${String(previousMonths)} anteriores e ${String(nextMonths)} seguintes`);
         }
         requireAmount('minValue', props.minValue);
         requireAmount('maxValue', props.maxValue);
@@ -137,6 +160,7 @@ export class ReportFilter implements ReportFilterProps {
         return new ReportFilter({
             ...props,
             types: unique(props.types),
+            recurrences: unique(props.recurrences),
             categoryIds: unique(props.categoryIds),
             subCategoryIds: unique(props.subCategoryIds),
             accountIds: unique(props.accountIds),
@@ -148,16 +172,31 @@ export class ReportFilter implements ReportFilterProps {
     }
 
     /**
-     * Regra de negócio (Relatórios, F1 e F2): a janela termina no mês fixo da definição ou, sem
-     * ele, no mês de referência, e volta os meses anteriores pedidos.
+     * Regra de negócio (Relatórios, F1 e F2): a janela se apoia no mês fixo da definição ou, sem
+     * ele, no mês de referência, volta os meses anteriores pedidos e avança os seguintes — para que
+     * "as parcelas dos próximos 6 meses" acompanhe a barra do mesmo jeito que o histórico.
      *
      * @param reference Mês de referência da tela; ignorado quando a definição tem mês fixo, para
      * que "Ano de 2025" continue em 2025 enquanto o usuário navega.
-     * @return Os meses cobertos, do mais antigo ao final.
+     * @return Os meses cobertos, do mais antigo ao último, e o mês-base em que a janela se apoia.
      */
     public windowFor(reference: YearMonth): ReportWindow {
-        const to = this.period.anchor.kind === 'fixed' ? this.period.anchor.month : reference;
-        return { from: to.plusMonths(-this.period.previousMonths), to };
+        const base = this.period.anchor.kind === 'fixed' ? this.period.anchor.month : reference;
+        return { from: base.plusMonths(-this.period.previousMonths), to: base.plusMonths(this.period.nextMonths), base };
+    }
+}
+
+/**
+ * Confere um lado da janela sozinho, antes da soma, para que o erro aponte o campo fora da faixa.
+ *
+ * @param field Campo do período, para o erro apontar qual.
+ * @param label Nome do campo na mensagem.
+ * @param months Meses pedidos daquele lado do mês-base.
+ * @throws {InvalidValueError} Quando não é inteiro de 0 a `REPORT_MAX_EXTRA_MONTHS`.
+ */
+function requireExtraMonths(field: string, label: string, months: number): void {
+    if (!Number.isInteger(months) || months < 0 || months > REPORT_MAX_EXTRA_MONTHS) {
+        throw new InvalidValueError(field, `${label} fora da faixa 0–${String(REPORT_MAX_EXTRA_MONTHS)}: ${String(months)}`);
     }
 }
 

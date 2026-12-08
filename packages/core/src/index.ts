@@ -23,7 +23,8 @@ export { MONEY_MAX_AMOUNT, Money, roundHalfAwayFromZero } from './domain/shared/
 // Request aceita, sem manter uma cópia própria (relatorios §4 e §5).
 export {
     REPORT_DATE_BASES,
-    REPORT_MAX_PREVIOUS_MONTHS,
+    REPORT_MAX_EXTRA_MONTHS,
+    REPORT_MAX_WINDOW_MONTHS,
     REPORT_STATUS_FILTERS,
     REPORT_TAG_MATCHES,
     type ReportDateBasis,

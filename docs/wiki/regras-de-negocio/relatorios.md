@@ -32,7 +32,7 @@ divisão, projeção) fica no domínio, em funções puras — o mesmo princípi
 | Peça | Arquivo | Papel |
 |---|---|---|
 | Definição | [`ReportDefinition.ts`](../../../packages/core/src/domain/report/ReportDefinition.ts) | Entidade do perfil: nome, filtro e formato, com os invariantes da linha |
-| Filtro | [`ReportFilter.ts`](../../../packages/core/src/domain/report/ReportFilter.ts) | Value Object; dá a janela de meses (`windowFor`) |
+| Filtro | [`ReportFilter.ts`](../../../packages/core/src/domain/report/ReportFilter.ts) | Value Object; dá a janela de meses (`windowFor`), dos anteriores aos seguintes |
 | Formato | [`ReportLayout.ts`](../../../packages/core/src/domain/report/ReportLayout.ts) | Value Object; formatos, dimensões e medida |
 | Montagem | [`ReportResult.ts`](../../../packages/core/src/domain/report/ReportResult.ts) | `buildReportResult`: ordena, completa os meses vazios e põe os totais |
 | Contrato | [`reportRequests.ts`](../../../packages/core/src/requests/reportRequests.ts), [`dto/reports/`](../../../packages/core/src/dto/reports) | Entrada validada (o mesmo schema lê o JSON gravado) e saída serializável |
@@ -101,7 +101,7 @@ com três partes.
 | Parte | O que o usuário escolhe |
 |---|---|
 | Nome | Como o relatório aparece na lista; 1 a 100 caracteres, único no perfil sem diferenciar maiúsculas |
-| Filtro | Quais transações entram: intervalo de tempo, a data que decide o mês e qualquer atributo da transação (§4) |
+| Filtro | Quais transações entram: intervalo de tempo (meses anteriores e seguintes), a data que decide o mês e qualquer atributo da transação, inclusive a periodicidade (§4) |
 | Formato | Como os dados aparecem: tabela agrupada ou gráfico (barras, linha, pizza), com o agrupamento e a medida (§5) |
 
 A definição **não guarda resultado**: abrir o relatório roda o filtro contra as transações do
@@ -131,7 +131,7 @@ a entidade só garante o invariante da própria linha (ver [Core](../arquitetura
 `reports.preview` aplica **as mesmas regras** da definição salva, inclusive a conferência das
 referências, para que o resultado ao vivo nunca mostre algo que o salvar depois recusaria.
 
-O resultado (`ReportResult`) traz a janela, os grupos da dimensão principal (e da secundária),
+O resultado (`ReportResult`) traz a janela e o mês-base dela (§5.6), os grupos da dimensão principal (e da secundária),
 as células (soma arredondada como `MoneyResponse` e quantidade), os totais por linha, por coluna e
 o geral, e a marca `overlapping` quando a tag é uma das dimensões (§5.5). Células e totais são
 lidos numa unidade de trabalho só, para virem do mesmo estado do banco.
@@ -142,16 +142,25 @@ lidos numa unidade de trabalho só, para virem do mesmo estado do banco.
 
 | # | Pergunta | Regra |
 |---|---|---|
-| F1 | Qual é o mês final? | O **mês de referência** da barra superior (padrão), ou um **mês fixo** gravado na definição |
-| F2 | Quantos meses? | O mês final **mais N meses anteriores**, N de 0 a 35 — no máximo 36 meses. N = 0 é só o mês final |
+| F1 | Qual é o mês-base? | O **mês de referência** da barra superior (padrão), ou um **mês fixo** gravado na definição |
+| F2 | Quantos meses? | O mês-base **mais N meses anteriores e M meses seguintes**, cada um de 0 a 35 e **N + M ≤ 35** — no máximo 36 meses. N = M = 0 é só o mês-base |
 | F3 | Qual data decide o mês? | **Pagamento** (`payment_date`, padrão), **vencimento** (`due_date`) ou **lançamento** (`created_at`) |
 
 - **F1, mês fixo × referência:** a definição com mês fixo ignora o mês de referência, para que
   "Ano de 2025" continue mostrando 2025 enquanto o usuário navega pelos meses
   (`ReportFilter.windowFor`).
-- **F2, limite de 36 meses:** impede que um relatório salvo vire, sem querer, uma varredura do
-  histórico inteiro a cada abertura, e mantém o gráfico de linha legível
-  (`REPORT_MAX_PREVIOUS_MONTHS`).
+- **F2, meses seguintes:** respondem "quanto vai sair nos próximos meses" — parcelas, séries fixas
+  (gravadas 12 meses à frente, ver [Recorrências](recorrencias.md)) e contas lançadas para depois —,
+  e acompanham a barra como os anteriores: com o mês de referência em out/2026, 2 anteriores e 3
+  seguintes cobrem ago/2026 a jan/2027. Fazem sentido nas bases **vencimento** e **lançamento**; na
+  de **pagamento**, o mês futuro só tem o que já foi pago antecipado, porque a transação em aberto
+  fica fora (F3); por isso o campo dos meses seguintes avisa quando a base é a de pagamento
+  (`describeReportNextMonths`).
+- **F2, limite de 36 meses:** vale para a **janela inteira**, anteriores e seguintes somados, e não
+  para cada lado — senão 35 + 35 dariam 71 meses. Impede que um relatório salvo vire, sem querer,
+  uma varredura do histórico inteiro a cada abertura, e mantém o gráfico de linha legível
+  (`REPORT_MAX_WINDOW_MONTHS`; cada lado sozinho, `REPORT_MAX_EXTRA_MONTHS`). O editor aponta o
+  excesso da soma no campo dos meses seguintes.
 - **F3, pagamento:** a transação **em aberto** não tem mês de pagamento e fica fora. Vale a data
   da própria transação, inclusive na compra no cartão (a data de pagamento da fatura não é usada).
   "Pago" exige `paid = 1` **e** `payment_date` preenchido, a mesma regra de `Transaction.isPaid`.
@@ -176,11 +185,18 @@ Implementação: `DATE_SQL` em [`SqliteReportQueryRepository.ts`](../../../packa
 | A6 | Metas | A meta vinculada à transação |
 | A7 | Situação | Todas (padrão), só pagas ou só em aberto |
 | A8 | Valor | Mínimo e máximo, inclusivos, sobre o `value` com sinal (o estorno é negativo) |
+| A9 | Periodicidade | **Fixas**, **parceladas** e **avulsas**, uma ou várias; nenhuma marcada (ou as três) inclui todas |
 
 Regra de negócio (Relatórios): **lista vazia não restringe**. Dentro de um filtro as escolhas se
 somam (OU); entre filtros diferentes, todos precisam valer (E). Categoria e subcategoria são um
 filtro só, como conta e cartão. Exemplo: "despesas" + "Mercado, Restaurante" + tag "viagem" =
 despesas de Mercado ou Restaurante marcadas com "viagem" (`filterSql`).
+
+A periodicidade (A9) usa a **mesma classificação** da dimensão de recorrência (§5.4,
+`recurrenceGroupSql`): a ocorrência conta pelo tipo da regra, mesmo excluída, e a transação sem
+`recurrence_id` é avulsa. A regra entra por uma junção própria (`RECURRENCE_FILTER_JOIN_SQL`), e não
+pela da dimensão, para que filtrar "parceladas" e agrupar por recorrência na mesma consulta
+concordem. A transferência recebida de outro perfil conta pela série do perfil de origem.
 
 O filtro de tags fica num subselect, e não numa junção, para que a transação com várias tags
 continue contando uma vez quando a tag não é dimensão (`tagFilterSql`). Os valores-limite são
@@ -289,6 +305,14 @@ totais da principal, da secundária e geral) em vez de o domínio somar as célu
   maior para o menor na medida escolhida (valor absoluto da soma, ou quantidade), com desempate pelo
   rótulo, e o grupo "sem" vai por último. A comparação de texto é por código de caractere, sem
   `localeCompare`, porque Chromium e Hermes ordenam acentos de jeitos diferentes.
+- **Mês-base em destaque:** numa janela de **mais de um mês**, o mês-base (F1 — o de referência ou
+  o fixo da definição) é destacado onde o mês aparece: a linha ou a coluna da tabela, uma faixa no
+  eixo do gráfico, a série cujo nome ganha "(mês-base)" quando os meses são as séries, e a fatia na
+  legenda da pizza. Com meses anteriores e seguintes ele fica no meio do eixo, e sem o destaque não
+  se sabe de onde a janela parte. O destaque tem o selo escrito "mês-base", e não só a cor de fundo
+  ([desktop §7.3](../arquitetura/desktop.md#73-entrada-e-saída-sem-depender-só-da-cor)). Com um mês
+  só, ou sem o mês nas divisões, não há destaque. O núcleo devolve o mês-base no resultado
+  (`ReportResult.base`), para a tela não refazer a conta da janela (`baseMonthKey` em `reportView`).
 - **Nomes:** os rótulos de categoria, conta, tag etc. vêm do cadastro. Um grupo de cadastro
   excluído (com a transação ainda viva) aparece com o nome que ele tinha, que continua na linha
   excluída. Mês, tipo, situação, recorrência, entrada/saída e os grupos "sem" são rotulados pela
@@ -340,8 +364,10 @@ maiúsculas, conferido no Service (`sameName`), como o das tags: o `NOCASE` do S
 O filtro e o formato ficam numa coluna JSON com `version: 1`, lida pelo **mesmo schema zod** da
 entrada da rota (`storedReportContentSchema`) e revalidada no domínio. Um JSON que não passa é
 corrupção — a aplicação só grava o que validou — e vira `CorruptRowError` em vez de um relatório
-que filtra outra coisa em silêncio. Uma mudança futura de formato ganha `version: 2` e uma
-conversão na leitura, sem migration de dados. Ver [decisões](../decisoes.md), [ADR 83](../decisoes.md#adr-83).
+que filtra outra coisa em silêncio. Campo novo **com padrão que não muda o resultado** continua na
+`version: 1`: a análise (L9, desligada), os meses seguintes (F2, 0) e a periodicidade (A9, vazia)
+entraram assim, e a definição gravada antes deles lê igual. Uma mudança de formato que altere o
+sentido do que já foi gravado ganha `version: 2` e uma conversão na leitura, sem migration de dados. Ver [decisões](../decisoes.md), [ADR 83](../decisoes.md#adr-83).
 
 ### 6.2 Sincronização
 
@@ -522,6 +548,10 @@ Desktop, em [`apps/desktop/src/renderer/src/reports/`](../../../apps/desktop/src
   ([`reportsSearch.ts`](../../../apps/desktop/src/renderer/src/reports/reportsSearch.ts)).
 - `/reports/edit` é o editor, com o resultado ao vivo pela rota `reports.preview` e a barra do mês,
   porque o resultado depende dele. A exclusão pede confirmação.
+- O período tem o **mês-base** (referência ou fixo) e, lado a lado, os **meses anteriores** e os
+  **seguintes**, com uma dica só embaixo dos dois, porque o teto é da soma (F2). A periodicidade
+  (A9) são três caixas — Fixas, Parceladas, Avulsas —, como os tipos; o cabeçalho do relatório só
+  a descreve quando restringe (uma ou duas marcadas).
 - O rascunho do editor, a validação de conforto (F2, L5, L7, mínimo ≤ máximo), a descrição do
   período e dos filtros e os rótulos ficam em
   [`reportEditor.ts`](../../../packages/client/src/viewModels/reportEditor.ts); um cadastro excluído
@@ -533,14 +563,14 @@ Desktop, em [`apps/desktop/src/renderer/src/reports/`](../../../apps/desktop/src
 
 | Arquivo | Cobre |
 |---|---|
-| [`test/domain/reportDefinition.test.ts`](../../../packages/core/test/domain/reportDefinition.test.ts) | Janela de meses (virada de ano, mês fixo × referência, limites de N), mínimo e máximo, listas sem repetição, dimensões repetidas, ordem, preenchimento dos meses e a sobreposição da tag |
-| [`test/services/reports.definitions.test.ts`](../../../packages/core/test/services/reports.definitions.test.ts) | Nome único, referências de outro perfil recusadas, cadastro excluído que continua na definição, soft delete |
-| [`test/services/reports.run.test.ts`](../../../packages/core/test/services/reports.run.test.ts) | As três bases de data, cada filtro e a combinação E/OU, estorno, tag como dimensão e o total à parte, grupos "sem", fixas × parceladas × avulsas, entrada × saída, transferência recebida de outro perfil, perfil vizinho fora, `preview` = `run` |
+| [`test/domain/reportDefinition.test.ts`](../../../packages/core/test/domain/reportDefinition.test.ts) | Janela de meses (virada de ano, mês fixo × referência, meses seguintes, limites de N e da soma N + M), mínimo e máximo, listas sem repetição, dimensões repetidas, ordem, preenchimento dos meses e a sobreposição da tag |
+| [`test/services/reports.definitions.test.ts`](../../../packages/core/test/services/reports.definitions.test.ts) | Nome único, referências de outro perfil recusadas, cadastro excluído que continua na definição, soft delete, definição de antes dos meses seguintes e da periodicidade |
+| [`test/services/reports.run.test.ts`](../../../packages/core/test/services/reports.run.test.ts) | As três bases de data, cada filtro e a combinação E/OU, estorno, tag como dimensão e o total à parte, grupos "sem", fixas × parceladas × avulsas (dimensão e filtro A9, juntos e separados), próximas parcelas nos meses seguintes, entrada × saída, transferência recebida de outro perfil, perfil vizinho fora, `preview` = `run` |
 | [`test/services/reports.partner.test.ts`](../../../packages/core/test/services/reports.partner.test.ts) | Aportes de todos os períodos × mês, receita fora da divisão, encargos, sócio sem aporte, sócio excluído, maior resto, acerto com três sócios, participações fora de 100%, cobertura do déficit, `setPartner` |
 | [`test/services/reports.projection.test.ts`](../../../packages/core/test/services/reports.projection.test.ts) | Janela com virada de ano e perfil novo; séries × avulsos; já lançado; fração do mês corrente; faixa pela raiz do horizonte; janela sem faixa; sem histórico; perfil empresarial |
 | [`test/infrastructure/periodSql.test.ts`](../../../packages/core/test/infrastructure/periodSql.test.ts) | Mês de vencimento da fatura em SQL = `BillingCycle.dueDateOf` |
-| `packages/client/test/` [`reportEditor`](../../../packages/client/test/reportEditor.test.ts), [`reportView`](../../../packages/client/test/reportView.test.ts), [`partnerReport`](../../../packages/client/test/partnerReport.test.ts), [`balanceProjection`](../../../packages/client/test/balanceProjection.test.ts), [`invalidation`](../../../packages/client/test/invalidation.test.ts) | Rascunho e regravação, descrição dos filtros, rótulos, tabela, gráfico e "Outros", pizza, análise; telas dos fixos e avisos; invalidação |
-| [`apps/desktop/e2e/reports.spec.ts`](../../../apps/desktop/e2e/reports.spec.ts), [`partnerReport.spec.ts`](../../../apps/desktop/e2e/partnerReport.spec.ts) | Montar, salvar, editar e excluir; pizza; análise; gráfico de 13 meses; projeção no topo; distribuição por sócio com atribuição |
+| `packages/client/test/` [`reportEditor`](../../../packages/client/test/reportEditor.test.ts), [`reportView`](../../../packages/client/test/reportView.test.ts), [`partnerReport`](../../../packages/client/test/partnerReport.test.ts), [`balanceProjection`](../../../packages/client/test/balanceProjection.test.ts), [`invalidation`](../../../packages/client/test/invalidation.test.ts) | Rascunho e regravação, descrição dos filtros, aviso dos meses seguintes, rótulos, tabela, gráfico e "Outros", pizza, análise, destaque do mês-base; telas dos fixos e avisos; invalidação |
+| [`apps/desktop/e2e/reports.spec.ts`](../../../apps/desktop/e2e/reports.spec.ts), [`partnerReport.spec.ts`](../../../apps/desktop/e2e/partnerReport.spec.ts) | Montar, salvar, editar e excluir; pizza; análise; gráfico de 13 meses; meses seguintes, o aviso da data de pagamento, a periodicidade e o destaque do mês-base; projeção no topo; distribuição por sócio com atribuição |
 
 ## 12. Limitações conhecidas
 

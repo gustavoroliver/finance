@@ -58,6 +58,15 @@ function yearBefore(period: string): string {
 }
 
 /**
+ * @param period Mês `YYYY-MM`.
+ * @param months Quantos meses à frente, zero ou mais.
+ * @return O mês `months` meses depois; `shiftPeriod` só anda um mês por vez.
+ */
+function monthsAfter(period: string, months: number): string {
+    return Array.from({ length: months }).reduce<string>((month) => shiftPeriod(month, 1), period);
+}
+
+/**
  * Abre o editor de um relatório novo pelo "+ Novo" da lista.
  *
  * @param page Janela do app, na página de Relatórios.
@@ -212,6 +221,85 @@ test('relatórios: num gráfico de 13 meses, o mês final e o do ano anterior n�
         await expect(chart.locator('.recharts-bar-rectangle')).toHaveCount(3);
         await expect(chart).toContainText(formatMonthShort(yearBefore(period)));
         await expect(chart).toContainText(formatMonthShort(period));
+    } finally {
+        await app.close();
+        removeUserData(userData);
+    }
+});
+
+test('relatórios: os meses seguintes e a periodicidade mostram as próximas parcelas', async () => {
+    const { app, window: page, userData } = await launchApp();
+    const period = currentPeriod(new Date());
+    try {
+        await completeFirstUse(page, { profileName: 'Pessoal', accountName: 'Nubank', openingBalance: '1.000,00' });
+        await seed(page, period);
+        // Uma compra de R$ 900,00 em 3 parcelas mensais a partir deste mês, em aberto, ao lado dos avulsos do seed.
+        await page.evaluate(async ({ period }) => {
+            const { core } = window.finance;
+            const { lastProfileId: profileId } = await window.finance.preferences.get();
+            const accounts = profileId === null ? null : await core.call('accounts.list', { profileId, period });
+            const tree = profileId === null ? null : await core.call('categories.tree', { profileId });
+            const account = accounts?.ok ? accounts.data.accounts[0] : undefined;
+            const market = tree?.ok ? tree.data.find((branch) => branch.name === 'Alimentação')?.subCategories.find((child) => child.name === 'Mercado')?.id : undefined;
+            if (profileId === null || account === undefined || market === undefined) {
+                throw new Error('cenário incompleto');
+            }
+            await core.call('transactions.create', {
+                profileId,
+                subCategoryId: market,
+                type: 'expense',
+                source: { kind: 'account', accountId: account.id },
+                name: 'Geladeira',
+                value: 900,
+                dueDate: `${period}-15`,
+                repeat: { kind: 'installments', frequency: 'monthly', installments: 3, valueType: 'total' },
+            });
+        }, { period });
+        await page.reload();
+        await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Relatórios' }).dispatchEvent('click');
+        await newReport(page);
+
+        const form = page.getByRole('form', { name: 'Novo relatório' });
+        const preview = page.getByRole('region', { name: 'Resultado ao vivo' });
+        // Pela data de pagamento (o padrão), os meses seguintes avisam que o futuro sai vazio; pelo vencimento, não.
+        const warning = form.getByText(/^Pela data de pagamento, os meses seguintes/);
+        await form.getByLabel('Meses seguintes').fill('3');
+        await expect(warning).toBeVisible();
+        await chooseOption(page, form.getByLabel('Data que decide o mês'), 'Data de vencimento');
+        await expect(warning).toHaveCount(0);
+        await chooseOption(page, form.getByLabel('Linhas'), 'Mês');
+
+        // O teto de 36 meses é da soma: o aviso fica nos meses seguintes.
+        await form.getByLabel('Meses anteriores').fill('20');
+        await form.getByLabel('Meses seguintes').fill('16');
+        await expect(form.getByText('Anteriores e seguintes somam até 35 (36 meses no total).')).toBeVisible();
+        await form.getByLabel('Meses anteriores').fill('0');
+        await form.getByLabel('Meses seguintes').fill('3');
+        await form.getByLabel('Parceladas').dispatchEvent('click');
+
+        // Só as parcelas: R$ 300,00 neste mês e nos dois seguintes, e o quarto mês vazio; os avulsos ficam fora.
+        const table = preview.getByRole('table', { name: 'Novo relatório' });
+        for (const offset of [0, 1, 2]) {
+            await expect(table.getByRole('row', { name: new RegExp(formatMonthShort(monthsAfter(period, offset))) })).toContainText('R$ 300,00');
+        }
+        await expect(table.getByRole('row', { name: new RegExp(formatMonthShort(monthsAfter(period, 3))) })).toContainText('R$ 0,00');
+        await expect(table.getByRole('row', { name: /^Total/ })).toContainText('R$ 900,00');
+        // O mês de referência, o primeiro desta janela, leva o selo; os seguintes, não.
+        await expect(table.getByRole('row', { name: /mês-base/ })).toHaveCount(1);
+        await expect(table.getByRole('row', { name: /mês-base/ })).toContainText(formatMonthShort(period));
+        // No gráfico, o mês-base vira uma faixa com o nome escrito.
+        await chooseOption(page, form.getByLabel('Mostrar como'), 'Gráfico de barras');
+        const chart = preview.getByRole('img', { name: /Gráfico de Novo relatório/ });
+        await expect(chart.locator('.recharts-reference-area')).toHaveCount(1);
+        await expect(chart).toContainText('mês-base');
+        await chooseOption(page, form.getByLabel('Mostrar como'), 'Tabela');
+
+        // Salvo, o cabeçalho diz a janela até o terceiro mês seguinte e a periodicidade escolhida.
+        await form.getByLabel('Nome').fill('Próximas parcelas');
+        await form.getByRole('button', { name: 'Salvar relatório' }).dispatchEvent('click');
+        const detail = page.getByRole('region', { name: 'Relatório aberto' });
+        await expect(detail).toContainText(`${formatMonthShort(period)} a ${formatMonthShort(monthsAfter(period, 3))} · pela data de vencimento`);
+        await expect(detail.getByRole('list', { name: 'Filtros' })).toContainText('Periodicidade: Parceladas');
     } finally {
         await app.close();
         removeUserData(userData);

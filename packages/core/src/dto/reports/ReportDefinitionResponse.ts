@@ -1,12 +1,13 @@
 import type { ReportDefinition } from '../../domain/report/ReportDefinition.ts';
 import type { ReportDateBasis, ReportFilter, ReportStatusFilter, ReportTagMatch } from '../../domain/report/ReportFilter.ts';
-import type { ReportDimension, ReportFormat, ReportLayout, ReportMeasure } from '../../domain/report/ReportLayout.ts';
+import type { ReportDimension, ReportFormat, ReportLayout, ReportMeasure, ReportRecurrenceGroup } from '../../domain/report/ReportLayout.ts';
 import type { TransactionType } from '../../domain/transaction/TransactionType.ts';
 
 /** Intervalo de tempo serializável; o mesmo formato da entrada da rota. */
 export interface ReportPeriodResponse {
     readonly anchor: { readonly kind: 'reference' } | { readonly kind: 'fixed'; readonly month: string };
     readonly previousMonths: number;
+    readonly nextMonths: number;
     readonly basis: ReportDateBasis;
 }
 
@@ -17,6 +18,7 @@ export interface ReportPeriodResponse {
 export interface ReportFilterResponse {
     readonly period: ReportPeriodResponse;
     readonly types: readonly TransactionType[];
+    readonly recurrences: readonly ReportRecurrenceGroup[];
     readonly categoryIds: readonly string[];
     readonly subCategoryIds: readonly string[];
     readonly accountIds: readonly string[];
@@ -61,9 +63,11 @@ export function toReportFilterResponse(filter: ReportFilter): ReportFilterRespon
         period: {
             anchor: anchor.kind === 'fixed' ? { kind: 'fixed', month: anchor.month.toString() } : { kind: 'reference' },
             previousMonths: filter.period.previousMonths,
+            nextMonths: filter.period.nextMonths,
             basis: filter.period.basis,
         },
         types: filter.types,
+        recurrences: filter.recurrences,
         categoryIds: filter.categoryIds,
         subCategoryIds: filter.subCategoryIds,
         accountIds: filter.accountIds,

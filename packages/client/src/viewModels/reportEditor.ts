@@ -1,6 +1,8 @@
 import {
-    REPORT_MAX_PREVIOUS_MONTHS,
+    REPORT_MAX_EXTRA_MONTHS,
+    REPORT_MAX_WINDOW_MONTHS,
     REPORT_NAME_MAX_LENGTH,
+    REPORT_RECURRENCE_GROUPS,
     YearMonth,
     type CategoryBranchResponse,
     type CoreInput,
@@ -12,6 +14,7 @@ import {
     type ReportLayoutResponse,
     type ReportFormat,
     type ReportMeasure,
+    type ReportRecurrenceGroup,
     type ReportStatusFilter,
     type ReportTagMatch,
     type TransactionType,
@@ -69,6 +72,12 @@ export const REPORT_STATUS_LABELS: Readonly<Record<ReportStatusFilter, string>> 
     open: 'Só em aberto',
 };
 
+/**
+ * Rótulo de cada grupo de recorrência, no plural da coluna "Rec." da tabela de lançamentos. Vale
+ * para o grupo da dimensão (L6) e para o filtro de periodicidade (A9), para as duas falarem igual.
+ */
+export const REPORT_RECURRENCE_LABELS: Readonly<Record<ReportRecurrenceGroup, string>> = { fixed: 'Fixas', installments: 'Parceladas', single: 'Avulsas' };
+
 /** Rótulo de cada combinação de tags (relatorios §4.2, A4). */
 export const REPORT_TAG_MATCH_LABELS: Readonly<Record<ReportTagMatch, string>> = {
     any: 'Qualquer uma',
@@ -111,6 +120,22 @@ export function describeReportAnalysis(draft: Pick<ReportDraft, 'format' | 'prim
     return analyses;
 }
 
+/**
+ * Regra de negócio (Relatórios, F2 e F3): pela data de pagamento a transação em aberto fica fora,
+ * e o mês futuro quase sempre sai vazio — só tem o que já foi pago adiantado. O campo dos meses
+ * seguintes avisa disso para que o relatório vazio não pareça um erro.
+ *
+ * @param draft Base de data e meses seguintes do rascunho.
+ * @return O aviso, quando há meses seguintes pela data de pagamento; `null` fora disso.
+ */
+export function describeReportNextMonths(draft: Pick<ReportDraft, 'basis' | 'nextMonths'>): string | null {
+    const nextMonths = readExtraMonths(draft.nextMonths);
+    if (draft.basis !== 'payment' || nextMonths === null || nextMonths === 0) {
+        return null;
+    }
+    return 'Pela data de pagamento, os meses seguintes só trazem o que já foi pago adiantado. Para ver o que vai vencer, use a data de vencimento.';
+}
+
 /** Valor da dimensão secundária no seletor quando não há segunda divisão. */
 export const NO_SECONDARY = 'none';
 
@@ -122,12 +147,16 @@ export interface ReportDraft {
     readonly name: string;
     /** `reference` acompanha o mês da barra superior; `fixed` usa `fixedMonth`. */
     readonly anchor: 'reference' | 'fixed';
-    /** Mês final fixo, `YYYY-MM` (o valor de um `<input type="month">`). */
+    /** Mês-base fixo, `YYYY-MM` (o valor de um `<input type="month">`). */
     readonly fixedMonth: string;
-    /** Meses anteriores ao final, como digitado. */
+    /** Meses anteriores ao mês-base, como digitado. */
     readonly previousMonths: string;
+    /** Meses seguintes ao mês-base, como digitado. */
+    readonly nextMonths: string;
     readonly basis: ReportDateBasis;
     readonly types: readonly TransactionType[];
+    /** Periodicidade marcada (A9); nenhuma marcada inclui todas. */
+    readonly recurrences: readonly ReportRecurrenceGroup[];
     readonly categoryIds: readonly string[];
     readonly subCategoryIds: readonly string[];
     readonly accountIds: readonly string[];
@@ -148,7 +177,7 @@ export interface ReportDraft {
 }
 
 /** Campos do rascunho que podem ter erro. */
-export type ReportDraftField = 'name' | 'fixedMonth' | 'previousMonths' | 'minValue' | 'maxValue' | 'secondary';
+export type ReportDraftField = 'name' | 'fixedMonth' | 'previousMonths' | 'nextMonths' | 'minValue' | 'maxValue' | 'secondary';
 
 /**
  * O filtro como a entrada das rotas o recebe: a forma da resposta, com as listas mutáveis que o
@@ -186,8 +215,10 @@ export function emptyReportDraft(reference: string): ReportDraft {
         anchor: 'reference',
         fixedMonth: reference,
         previousMonths: '0',
+        nextMonths: '0',
         basis: 'payment',
         types: ['expense'],
+        recurrences: [],
         categoryIds: [],
         subCategoryIds: [],
         accountIds: [],
@@ -221,8 +252,10 @@ export function draftFromDefinition(definition: ReportDefinitionResponse, refere
         anchor: filter.period.anchor.kind,
         fixedMonth: filter.period.anchor.kind === 'fixed' ? filter.period.anchor.month : reference,
         previousMonths: String(filter.period.previousMonths),
+        nextMonths: String(filter.period.nextMonths),
         basis: filter.period.basis,
         types: filter.types,
+        recurrences: filter.recurrences,
         categoryIds: filter.categoryIds,
         subCategoryIds: filter.subCategoryIds,
         accountIds: filter.accountIds,
@@ -245,8 +278,9 @@ export function draftFromDefinition(definition: ReportDefinitionResponse, refere
 /**
  * Lê o rascunho pelas mesmas regras do núcleo, para que o formulário aponte o campo antes de a
  * rota recusar.
- * Regra de negócio (Relatórios, F2, L5 e L7): de 0 a 35 meses anteriores; a segunda divisão não
- * repete a primeira e não vale na pizza; o mínimo não passa do máximo.
+ * Regra de negócio (Relatórios, F2, L5 e L7): de 0 a 35 meses anteriores e seguintes, somando até
+ * 35 (36 meses com o mês-base); a segunda divisão não repete a primeira e não vale na pizza; o
+ * mínimo não passa do máximo.
  *
  * @param draft Formulário do editor.
  * @param currency Moeda do perfil, para ler os valores-limite.
@@ -262,11 +296,20 @@ export function readReportDraft(draft: ReportDraft, currency: string): ReportDra
     }
     const fixedMonth = draft.anchor === 'fixed' ? readMonth(draft.fixedMonth) : null;
     if (draft.anchor === 'fixed' && fixedMonth === null) {
-        errors.fixedMonth = 'Escolha o mês final.';
+        errors.fixedMonth = 'Escolha o mês-base.';
     }
-    const previousMonths = /^\d{1,2}$/.test(draft.previousMonths.trim()) ? Number(draft.previousMonths.trim()) : Number.NaN;
-    if (!(previousMonths >= 0 && previousMonths <= REPORT_MAX_PREVIOUS_MONTHS)) {
-        errors.previousMonths = `Use um número de 0 a ${String(REPORT_MAX_PREVIOUS_MONTHS)}.`;
+    const previousMonths = readExtraMonths(draft.previousMonths);
+    const nextMonths = readExtraMonths(draft.nextMonths);
+    const outOfRange = `Use um número de 0 a ${String(REPORT_MAX_EXTRA_MONTHS)}.`;
+    if (previousMonths === null) {
+        errors.previousMonths = outOfRange;
+    }
+    if (nextMonths === null) {
+        errors.nextMonths = outOfRange;
+    } else if (previousMonths !== null && previousMonths + nextMonths > REPORT_MAX_EXTRA_MONTHS) {
+        // O erro fica nos seguintes, o campo novo: quem já tinha 12 anteriores e acrescenta os
+        // seguintes vê o aviso onde acabou de digitar.
+        errors.nextMonths = `Anteriores e seguintes somam até ${String(REPORT_MAX_EXTRA_MONTHS)} (${String(REPORT_MAX_WINDOW_MONTHS)} meses no total).`;
     }
     const minValue = readLimit(draft.minValue, currency);
     const maxValue = readLimit(draft.maxValue, currency);
@@ -284,15 +327,16 @@ export function readReportDraft(draft: ReportDraft, currency: string): ReportDra
     if (secondary === draft.primary) {
         errors.secondary = 'Escolha uma divisão diferente da primeira.';
     }
-    const queryValid = errors.fixedMonth === undefined && errors.previousMonths === undefined && errors.minValue === undefined && errors.maxValue === undefined && errors.secondary === undefined;
+    const queryValid = errors.fixedMonth === undefined && errors.previousMonths === undefined && errors.nextMonths === undefined && errors.minValue === undefined && errors.maxValue === undefined && errors.secondary === undefined;
     return {
         name: errors.name === undefined ? name : null,
         errors,
-        query: queryValid
+        query: queryValid && previousMonths !== null && nextMonths !== null
             ? {
                 filter: {
-                    period: { anchor: fixedMonth === null ? { kind: 'reference' } : { kind: 'fixed', month: fixedMonth }, previousMonths, basis: draft.basis },
+                    period: { anchor: fixedMonth === null ? { kind: 'reference' } : { kind: 'fixed', month: fixedMonth }, previousMonths, nextMonths, basis: draft.basis },
                     types: TRANSACTION_TYPE_ORDER.filter((type) => draft.types.includes(type)),
+                    recurrences: REPORT_RECURRENCE_GROUPS.filter((recurrence) => draft.recurrences.includes(recurrence)),
                     categoryIds: [...draft.categoryIds],
                     subCategoryIds: [...draft.subCategoryIds],
                     accountIds: [...draft.accountIds],
@@ -309,6 +353,19 @@ export function readReportDraft(draft: ReportDraft, currency: string): ReportDra
             }
             : null,
     };
+}
+
+/**
+ * Lê um lado da janela como digitado. Aceita só dígitos, e não `Number(...)` solto, para que "1e1"
+ * ou " " não virem um número que o usuário não escreveu.
+ *
+ * @param text Meses anteriores ou seguintes, como digitados.
+ * @return Os meses, quando são um inteiro de 0 a `REPORT_MAX_EXTRA_MONTHS`; `null` fora disso.
+ */
+function readExtraMonths(text: string): number | null {
+    const trimmed = text.trim();
+    const months = /^\d{1,2}$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+    return months >= 0 && months <= REPORT_MAX_EXTRA_MONTHS ? months : null;
 }
 
 /**
@@ -400,6 +457,10 @@ export function describeReportFilters(filter: ReportFilterResponse, lookups: Rep
     const parts: string[] = [];
     if (filter.types.length > 0) {
         parts.push(`Tipo: ${filter.types.map(formatTransactionType).join(', ')}`);
+    }
+    // Com as três marcadas nada é restringido, e o cabeçalho não anuncia um filtro que não filtra.
+    if (filter.recurrences.length > 0 && filter.recurrences.length < REPORT_RECURRENCE_GROUPS.length) {
+        parts.push(`Periodicidade: ${filter.recurrences.map((recurrence) => REPORT_RECURRENCE_LABELS[recurrence]).join(', ')}`);
     }
     const classification = [...namesOf(filter.categoryIds, lookups.categories), ...namesOf(filter.subCategoryIds, subCategories)];
     if (classification.length > 0) {

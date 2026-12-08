@@ -15,6 +15,7 @@ function asInput(filter: ReportFilterResponse): CreateInput['filter'] {
     return {
         ...filter,
         types: [...filter.types],
+        recurrences: [...filter.recurrences],
         categoryIds: [...filter.categoryIds],
         subCategoryIds: [...filter.subCategoryIds],
         accountIds: [...filter.accountIds],
@@ -63,8 +64,9 @@ describe('cadastro de relatórios (relatorios §6)', () => {
         await world.ok('reports.create', report(profileId, { name: 'aluguel' }));
 
         expect(created.filter).toEqual({
-            period: { anchor: { kind: 'fixed', month: '2026-07' }, previousMonths: 2, basis: 'due' },
+            period: { anchor: { kind: 'fixed', month: '2026-07' }, previousMonths: 2, nextMonths: 0, basis: 'due' },
             types: ['expense'],
+            recurrences: [],
             categoryIds: [],
             subCategoryIds: [],
             accountIds: [],
@@ -148,6 +150,15 @@ describe('cadastro de relatórios (relatorios §6)', () => {
         expect((await world.ok('reports.get', { id: created.id })).layout.analysis).toBe(false);
     });
 
+    it('Regra de negócio (Relatórios, F2 e A9): meses seguintes e periodicidade são gravados, e a definição de antes deles lê sem restringir', async () => {
+        const { world, profileId } = await setup();
+        const filter = { period: { anchor: { kind: 'reference' }, previousMonths: 1, nextMonths: 5 }, recurrences: ['installments', 'fixed'] } as const;
+        const created = await world.ok('reports.create', report(profileId, { filter: { ...filter, recurrences: [...filter.recurrences] } }));
+        expect((await world.ok('reports.get', { id: created.id })).filter).toMatchObject({ period: { previousMonths: 1, nextMonths: 5 }, recurrences: ['installments', 'fixed'] });
+        world.database.run("UPDATE report_definitions SET definition = json_remove(definition, '$.filter.period.nextMonths', '$.filter.recurrences') WHERE id = :id", { id: created.id });
+        expect((await world.ok('reports.get', { id: created.id })).filter).toMatchObject({ period: { previousMonths: 1, nextMonths: 0 }, recurrences: [] });
+    });
+
     it('Regra de negócio (Relatórios, L7): a pizza só tem a dimensão principal', async () => {
         const { world, profileId } = await setup();
         const failure = await world.failure('reports.create', report(profileId, { layout: { format: 'pie', primary: 'category', secondary: 'month' } }));
@@ -159,6 +170,9 @@ describe('cadastro de relatórios (relatorios §6)', () => {
     it('recusa janela acima de 36 meses, mínimo acima do máximo e campo desconhecido', async () => {
         const { world, profileId } = await setup();
         expect((await world.failure('reports.create', report(profileId, { filter: { period: { anchor: { kind: 'reference' }, previousMonths: 36 } } }))).code).toBe('VALIDATION_FAILED');
+        expect((await world.failure('reports.create', report(profileId, { filter: { period: { anchor: { kind: 'reference' }, previousMonths: 18, nextMonths: 18 } } }))).code).toBe('VALIDATION_FAILED');
+        const unknownRecurrence = { ...report(profileId), filter: { period: { anchor: { kind: 'reference' } }, recurrences: ['monthly'] } };
+        expect((await world.core.dispatch('reports.create', unknownRecurrence)).ok).toBe(false);
         expect((await world.failure('reports.create', report(profileId, { filter: { period: { anchor: { kind: 'reference' } }, minValue: 10, maxValue: 5 } }))).code).toBe('VALIDATION_FAILED');
         const unknownField = { ...report(profileId), filter: { period: { anchor: { kind: 'reference' } }, search: 'mercado' } };
         expect((await world.core.dispatch('reports.create', unknownField)).ok).toBe(false);

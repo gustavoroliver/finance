@@ -2,6 +2,7 @@ import type { ReportDefinitionResponse } from '@finance/core';
 import { describe, expect, it } from 'vitest';
 import {
     describeReportFilters,
+    describeReportNextMonths,
     describeReportPeriod,
     draftFromDefinition,
     emptyReportDraft,
@@ -38,8 +39,9 @@ describe('editor de relatórios (relatorios §4 e §5)', () => {
         expect(reading.errors).toEqual({});
         expect(reading.query).toEqual({
             filter: {
-                period: { anchor: { kind: 'reference' }, previousMonths: 0, basis: 'payment' },
+                period: { anchor: { kind: 'reference' }, previousMonths: 0, nextMonths: 0, basis: 'payment' },
                 types: ['expense'],
+                recurrences: [],
                 categoryIds: [],
                 subCategoryIds: [],
                 accountIds: [],
@@ -65,12 +67,36 @@ describe('editor de relatórios (relatorios §4 e §5)', () => {
     });
 
     it('Regra de negócio (Relatórios, F1 e F2): mês fixo obrigatório quando escolhido, e de 0 a 35 meses anteriores', () => {
-        expect(readReportDraft(draft({ anchor: 'fixed', fixedMonth: '' }), 'BRL').errors.fixedMonth).toBe('Escolha o mês final.');
-        expect(readReportDraft(draft({ anchor: 'fixed', fixedMonth: '2025-12', previousMonths: '11' }), 'BRL').query?.filter.period).toEqual({ anchor: { kind: 'fixed', month: '2025-12' }, previousMonths: 11, basis: 'payment' });
+        expect(readReportDraft(draft({ anchor: 'fixed', fixedMonth: '' }), 'BRL').errors.fixedMonth).toBe('Escolha o mês-base.');
+        expect(readReportDraft(draft({ anchor: 'fixed', fixedMonth: '2025-12', previousMonths: '11' }), 'BRL').query?.filter.period).toEqual({ anchor: { kind: 'fixed', month: '2025-12' }, previousMonths: 11, nextMonths: 0, basis: 'payment' });
         for (const invalid of ['36', '-1', '1,5', '']) {
             expect(readReportDraft(draft({ previousMonths: invalid }), 'BRL').errors.previousMonths).toBe('Use um número de 0 a 35.');
         }
         expect(readReportDraft(draft({ previousMonths: '35' }), 'BRL').query?.filter.period.previousMonths).toBe(35);
+    });
+
+    it('Regra de negócio (Relatórios, F2): meses seguintes de 0 a 35, somando até 35 com os anteriores', () => {
+        expect(readReportDraft(draft({ previousMonths: '2', nextMonths: '6' }), 'BRL').query?.filter.period).toMatchObject({ previousMonths: 2, nextMonths: 6 });
+        for (const invalid of ['36', '-1', '']) {
+            expect(readReportDraft(draft({ nextMonths: invalid }), 'BRL').errors.nextMonths).toBe('Use um número de 0 a 35.');
+        }
+        const tooLong = readReportDraft(draft({ previousMonths: '20', nextMonths: '16' }), 'BRL');
+        expect(tooLong.errors).toEqual({ nextMonths: 'Anteriores e seguintes somam até 35 (36 meses no total).' });
+        expect(tooLong.query).toBeNull();
+        expect(readReportDraft(draft({ previousMonths: '20', nextMonths: '15' }), 'BRL').query).not.toBeNull();
+    });
+
+    it('Regra de negócio (Relatórios, F2 e F3): os meses seguintes avisam que pela data de pagamento o futuro sai vazio', () => {
+        expect(describeReportNextMonths({ basis: 'payment', nextMonths: '3' })).toMatch(/^Pela data de pagamento, os meses seguintes/);
+        expect(describeReportNextMonths({ basis: 'payment', nextMonths: '0' })).toBeNull();
+        expect(describeReportNextMonths({ basis: 'payment', nextMonths: '' })).toBeNull();
+        expect(describeReportNextMonths({ basis: 'due', nextMonths: '3' })).toBeNull();
+        expect(describeReportNextMonths({ basis: 'created', nextMonths: '3' })).toBeNull();
+    });
+
+    it('Regra de negócio (Relatórios, A9): a periodicidade vai na ordem fixa, e nenhuma marcada não restringe', () => {
+        expect(readReportDraft(draft({ recurrences: ['single', 'fixed'] }), 'BRL').query?.filter.recurrences).toEqual(['fixed', 'single']);
+        expect(readReportDraft(draft(), 'BRL').query?.filter.recurrences).toEqual([]);
     });
 
     it('lê os valores-limite em pt-BR e recusa o mínimo acima do máximo', () => {
@@ -104,13 +130,13 @@ describe('editor de relatórios (relatorios §4 e §5)', () => {
     it('reabre a definição salva no editor e a regrava igual', async () => {
         const world = new ClientWorld();
         const s = await world.seed();
-        const reading = readReportDraft(draft({ anchor: 'fixed', fixedMonth: '2026-08', previousMonths: '2', basis: 'due', tagIds: [s.tagId], minValue: '10,5', format: 'bar', primary: 'month', secondary: 'tag', measure: 'count' }), 'BRL');
+        const reading = readReportDraft(draft({ anchor: 'fixed', fixedMonth: '2026-08', previousMonths: '2', nextMonths: '3', basis: 'due', recurrences: ['installments'], tagIds: [s.tagId], minValue: '10,5', format: 'bar', primary: 'month', secondary: 'tag', measure: 'count' }), 'BRL');
         if (reading.query === null || reading.name === null) {
             throw new Error('rascunho inválido');
         }
         const saved: ReportDefinitionResponse = await world.ok('reports.create', toCreateReportInput(s.profileId, reading.name, reading.query));
         const reopened = draftFromDefinition(saved, '2026-10', 'BRL');
-        expect(reopened).toMatchObject({ anchor: 'fixed', fixedMonth: '2026-08', previousMonths: '2', basis: 'due', minValue: '10,50', secondary: 'tag', measure: 'count' });
+        expect(reopened).toMatchObject({ anchor: 'fixed', fixedMonth: '2026-08', previousMonths: '2', nextMonths: '3', basis: 'due', recurrences: ['installments'], minValue: '10,50', secondary: 'tag', measure: 'count' });
         expect(readReportDraft(reopened, 'BRL').query).toEqual(reading.query);
     });
 
@@ -119,7 +145,7 @@ describe('editor de relatórios (relatorios §4 e §5)', () => {
             id: 'r',
             profileId: 'p',
             name: 'Mensal',
-            filter: { ...readReportDraft(draft(), 'BRL').query?.filter ?? fail(), period: { anchor: { kind: 'reference' }, previousMonths: 0, basis: 'payment' } },
+            filter: { ...readReportDraft(draft(), 'BRL').query?.filter ?? fail(), period: { anchor: { kind: 'reference' }, previousMonths: 0, nextMonths: 0, basis: 'payment' } },
             layout: { format: 'table', primary: 'category', secondary: null, measure: 'sum', analysis: false },
         };
         expect(draftFromDefinition(definition, '2027-01', 'BRL')).toMatchObject({ anchor: 'reference', fixedMonth: '2027-01', secondary: 'none' });
@@ -134,16 +160,17 @@ describe('descrição do relatório', () => {
     });
 
     it('descreve cada filtro ativo e marca o cadastro excluído depois de salvo', () => {
-        const filter = readReportDraft(draft({ types: ['expense', 'income'], subCategoryIds: ['sub'], creditCardIds: ['card'], tagIds: ['trip', 'gone'], tagMatch: 'all', status: 'paid', maxValue: '200' }), 'BRL').query?.filter ?? fail();
+        const filter = readReportDraft(draft({ types: ['expense', 'income'], recurrences: ['fixed', 'installments'], subCategoryIds: ['sub'], creditCardIds: ['card'], tagIds: ['trip', 'gone'], tagMatch: 'all', status: 'paid', maxValue: '200' }), 'BRL').query?.filter ?? fail();
         expect(describeReportFilters(filter, LOOKUPS, 'BRL')).toEqual([
             'Tipo: Despesa, Receita',
+            'Periodicidade: Fixas, Parceladas',
             'Categoria: Alimentação › Mercado',
             'Conta ou cartão: Roxinho',
             'Tag (todas): viagem, (excluída)',
             'Só pagos',
             'Valor até R$ 200,00',
         ]);
-        expect(describeReportFilters({ ...filter, types: [], subCategoryIds: [], creditCardIds: [], tagIds: [], status: 'all', maxValue: null }, LOOKUPS, 'BRL')).toEqual([]);
+        expect(describeReportFilters({ ...filter, types: [], recurrences: ['fixed', 'installments', 'single'], subCategoryIds: [], creditCardIds: [], tagIds: [], status: 'all', maxValue: null }, LOOKUPS, 'BRL')).toEqual([]);
     });
 });
 
