@@ -54,7 +54,7 @@ export function describeAccountDeletion(impact: AccountDeletionImpactResponse): 
         impact.invoices > 0 ? counted(impact.invoices, impact.creditCards === 1 ? 'fatura desse cartão' : 'fatura desses cartões', impact.creditCards === 1 ? 'faturas desse cartão' : 'faturas desses cartões') : null,
         impact.cardTransactions > 0 ? counted(impact.cardTransactions, 'lançamento nas faturas', 'lançamentos nas faturas') : null,
         impact.incomingTransfers > 0
-            ? counted(impact.incomingTransfers, 'transferência ou investimento recebido de outra conta', 'transferências e investimentos recebidos de outras contas')
+            ? counted(impact.incomingTransfers, 'transferência recebida de outra conta', 'transferências recebidas de outras contas')
             : null,
         recurrencesItem(impact.recurrences),
         // A meta vinculada mede o saldo da conta: sem a conta, não há o que medir (banco-de-dados §4.11).

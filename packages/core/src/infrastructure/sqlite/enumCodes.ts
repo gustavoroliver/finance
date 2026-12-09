@@ -34,7 +34,6 @@ export const TRANSACTION_TYPE_CODE: Readonly<Record<TransactionType, number>> = 
     income: 1,
     expense: 2,
     transference: 3,
-    investment: 4,
 };
 
 export const ACCOUNT_TYPE_CODE: Readonly<Record<AccountType, number>> = {

@@ -5,6 +5,7 @@ import {
     deleteTransactionRequest,
     listTransactionsRequest,
     nameSuggestionsRequest,
+    payPartiallyRequest,
     setPaidRequest,
     setPartnerRequest,
     transactionIdRequest,
@@ -49,6 +50,14 @@ export class TransactionController {
      */
     public setPaid(raw: unknown): Promise<CoreResult<TransactionResponse>> {
         return handle(setPaidRequest, raw, ({ id, paid }) => toTransactionResponse(this.transactions.setPaid(id, paid)), this.onUnexpected);
+    }
+
+    /**
+     * @param raw Entrada com o id da transação, o valor pago e a data do pagamento.
+     * @return A parte paga, lançamento novo; o restante continua em aberto no lançamento original.
+     */
+    public payPartially(raw: unknown): Promise<CoreResult<TransactionResponse>> {
+        return handle(payPartiallyRequest, raw, ({ id, amount, paymentDate }) => toTransactionResponse(this.transactions.payPartially(id, amount, paymentDate)), this.onUnexpected);
     }
 
     /**

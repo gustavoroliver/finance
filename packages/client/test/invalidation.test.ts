@@ -80,6 +80,7 @@ function probes(s: SeriesScenario): readonly Probe[] {
         { route: 'invoices.get', input: { invoiceId: s.openInvoiceId } },
         { route: 'invoices.get', input: { invoiceId: s.paidInvoiceId } },
         { route: 'invoices.listByCard', input: { creditCardId: s.creditCardId, from: PERIOD } },
+        { route: 'invoices.advanceableInstallments', input: { creditCardId: s.creditCardId, period: '2026-11' } },
         { route: 'integrity.verifyBalances', input: {} },
     ];
 }
@@ -175,6 +176,7 @@ const WRITES: readonly Write[] = [
     },
     { route: 'transactions.delete', input: (s) => ({ id: s.purchaseId }) },
     { route: 'transactions.setPaid', input: (s) => ({ id: s.expenseId, paid: true }) },
+    { route: 'transactions.payPartially', input: (s) => ({ id: s.expenseId, amount: 1, paymentDate: '2026-10-08' }) },
     { route: 'transactions.setPartner', input: (s) => ({ id: s.businessIncomeId, partnerId: s.partnerId }) },
     { route: 'balances.rebuildAccount', input: (s) => ({ accountId: s.checkingId }), unchanged: true },
     {
@@ -188,6 +190,7 @@ const WRITES: readonly Write[] = [
     { route: 'reports.delete', input: (s) => ({ id: s.reportId }) },
     { route: 'invoices.pay', input: (s) => ({ invoiceId: s.openInvoiceId, paymentDate: '2026-10-09' }) },
     { route: 'invoices.reopen', input: (s) => ({ invoiceId: s.paidInvoiceId }) },
+    { route: 'invoices.advanceInstallments', input: (s) => ({ creditCardId: s.creditCardId, period: '2026-11', transactionIds: [s.lastInstallmentId] }) },
     // Com o relógio parado, o complemento não tem o que emitir: a criação já foi até o horizonte.
     { route: 'recurrences.topUp', input: () => ({}), unchanged: true },
     {
@@ -219,6 +222,8 @@ interface SeriesScenario extends Scenario {
     readonly businessIncomeId: string;
     /** Relatório salvo por categoria e tag, para as sondas dos relatórios personalizados. */
     readonly reportId: string;
+    /** Última parcela da compra parcelada no cartão, a que a sonda de adiantar leva para novembro. */
+    readonly lastInstallmentId: string;
 }
 
 /**
@@ -230,7 +235,8 @@ function seriesContent(s: SeriesScenario): { type: 'expense'; source: { kind: 'a
 }
 
 /**
- * Semeia o cenário, uma série fixa mensal no Tesouro a partir de março de 2027, o perfil
+ * Semeia o cenário, uma série fixa mensal no Tesouro a partir de março de 2027, uma compra em
+ * 3x no cartão nas faturas de abril a junho de 2027 (a que se adianta), o perfil
  * empresarial com um sócio e uma receita sem sócio, e um relatório salvo. Fica aqui, e
  * não no `ClientWorld`, porque os outros testes contam os lançamentos de outubro; numa conta e
  * em meses que nenhuma outra sonda olha, a série só aparece nas sondas de recorrência — e nas
@@ -252,6 +258,17 @@ async function seedWithSeries(world: ClientWorld): Promise<SeriesScenario> {
         tagIds: [scenario.tagId],
         repeat: { kind: 'fixed', frequency: 'monthly', endAt: null },
     });
+    const installments = await world.ok('transactions.create', {
+        profileId: scenario.profileId,
+        subCategoryId: scenario.subCategoryId,
+        type: 'expense',
+        source: { kind: 'creditCard', creditCardId: scenario.creditCardId },
+        name: 'Sofá',
+        value: 900,
+        dueDate: '2027-03-10',
+        repeat: { kind: 'installments', frequency: 'monthly', installments: 3, valueType: 'total' },
+    });
+    const occurrences = await world.ok('recurrences.occurrences', { recurrenceId: installments.recurrenceId ?? '' });
     const business = await world.ok('onboarding.start', {
         profile: { name: 'Estúdio', type: 'business', currency: 'BRL' },
         account: { name: 'Conta PJ', type: 'checking' },
@@ -282,6 +299,7 @@ async function seedWithSeries(world: ClientWorld): Promise<SeriesScenario> {
         businessId: business.profile.id,
         partnerId: world.partner(business.profile.id, 'Ana', 100),
         businessIncomeId: businessIncome.id,
+        lastInstallmentId: occurrences.find((occurrence) => occurrence.occurrence === 3)?.id ?? '',
     };
 }
 

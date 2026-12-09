@@ -18,18 +18,19 @@ const TAG = '66666666-6666-4666-8666-666666666666';
 
 describe('filtros de Transações na URL', () => {
     it('descarta cada parâmetro inválido sozinho', () => {
-        expect(parseTransactionsSearch({ q: 'mercado', account: NUBANK, card: 'x', tag: TAG, situation: 'pending', period: '2026-10' })).toEqual({
+        expect(parseTransactionsSearch({ q: 'mercado', account: NUBANK, card: 'x', tag: TAG, situation: 'pending', recurrence: 'fixed', period: '2026-10' })).toEqual({
             q: 'mercado',
             account: NUBANK,
             tag: TAG,
             situation: 'pending',
+            recurrence: 'fixed',
         });
-        expect(parseTransactionsSearch({ q: '   ', situation: 'paga', subCategory: 42 })).toEqual({});
+        expect(parseTransactionsSearch({ q: '   ', situation: 'paga', subCategory: 42, recurrence: 'mensal' })).toEqual({});
     });
 
     it('vai e volta entre a URL e os filtros do view-model', () => {
-        const filters = { ...NO_TRANSACTION_FILTERS, container: { kind: 'creditCard', creditCardId: ROXINHO }, category: { kind: 'subCategory', subCategoryId: SUB_CATEGORY }, tagId: TAG } as const;
-        expect(searchFromFilters(filters)).toEqual({ card: ROXINHO, subCategory: SUB_CATEGORY, tag: TAG });
+        const filters = { ...NO_TRANSACTION_FILTERS, container: { kind: 'creditCard', creditCardId: ROXINHO }, category: { kind: 'subCategory', subCategoryId: SUB_CATEGORY }, tagId: TAG, recurrence: 'installments' } as const;
+        expect(searchFromFilters(filters)).toEqual({ card: ROXINHO, subCategory: SUB_CATEGORY, tag: TAG, recurrence: 'installments' });
         expect(filtersFromSearch(searchFromFilters(filters))).toEqual(filters);
         expect(searchFromFilters(NO_TRANSACTION_FILTERS)).toEqual({});
     });
@@ -42,7 +43,7 @@ describe('filtros de Transações na URL', () => {
 
     it('trocar os filtros preserva o mês de referência e tira os que ficaram vazios', () => {
         const next = withFilters({ period: '2026-10', q: 'velho', card: ROXINHO }, { ...NO_TRANSACTION_FILTERS, situation: 'paid' });
-        expect(next).toEqual({ period: '2026-10', q: undefined, account: undefined, card: undefined, category: undefined, subCategory: undefined, tag: undefined, situation: 'paid' });
+        expect(next).toEqual({ period: '2026-10', q: undefined, account: undefined, card: undefined, category: undefined, subCategory: undefined, tag: undefined, situation: 'paid', recurrence: undefined });
     });
 
     it('os campos de conta ou cartão e de categoria vão e voltam, e "Todos" é vazio', () => {

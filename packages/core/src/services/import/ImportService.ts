@@ -128,6 +128,7 @@ export class ImportService {
                     profileId: profile.id,
                     recurrenceId: null,
                     occurrence: null,
+                    partialOfId: null,
                 });
                 this.transactions.insert(transaction);
                 impact = impact.merge(resolved.impact).merge(this.impacts.ofTransaction(transaction));

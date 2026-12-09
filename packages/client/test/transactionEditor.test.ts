@@ -60,19 +60,23 @@ describe('origem e destino do lançamento (transacoes §4.1)', () => {
     it('Regra de negócio (Transferência entre perfis): contas de outros perfis só numa transferência que sai de uma conta', () => {
         const ITAU = { id: 'itau', name: 'Itaú', disabled: false, profileName: 'Empresa' };
         const CLOSED = { id: 'closed', name: 'Conta fechada', disabled: true, profileName: 'Empresa' };
-        const names = (type: 'transference' | 'investment', originAccountId: string | null, currentDestinationId: string | null = null): readonly string[] =>
-            destinationAccountOptions({ accounts: [NUBANK, TESOURO], originAccountId, currentDestinationId, type, otherProfileAccounts: [ITAU, CLOSED] }).map((option) => option.name);
-        expect(names('transference', 'nubank')).toEqual(['Tesouro', 'Itaú (Empresa)']);
-        expect(names('transference', 'nubank', 'closed')).toEqual(['Tesouro', 'Itaú (Empresa)', 'Conta fechada (Empresa)']);
-        expect(names('investment', 'nubank')).toEqual(['Tesouro']);
+        /**
+         * @param originAccountId Conta de origem da transferência; `null` quando sai de um cartão.
+         * @param currentDestinationId Destino já gravado, que continua oferecido mesmo desativado.
+         * @return Os nomes das contas oferecidas como destino.
+         */
+        const names = (originAccountId: string | null, currentDestinationId: string | null = null): readonly string[] =>
+            destinationAccountOptions({ accounts: [NUBANK, TESOURO], originAccountId, currentDestinationId, type: 'transference', otherProfileAccounts: [ITAU, CLOSED] }).map((option) => option.name);
+        expect(names('nubank')).toEqual(['Tesouro', 'Itaú (Empresa)']);
+        expect(names('nubank', 'closed')).toEqual(['Tesouro', 'Itaú (Empresa)', 'Conta fechada (Empresa)']);
         // Origem em cartão (ou ainda não escolhida): a transferência não pode cruzar perfis.
-        expect(names('transference', null)).toEqual(['Nubank', 'Tesouro']);
+        expect(names(null)).toEqual(['Nubank', 'Tesouro']);
     });
 });
 
 describe('tipo do lançamento', () => {
-    it('rotula os quatro tipos na ordem do seletor', () => {
-        expect(TRANSACTION_TYPE_ORDER.map(formatTransactionType)).toEqual(['Despesa', 'Receita', 'Transferência', 'Investimento']);
+    it('rotula os três tipos na ordem do seletor', () => {
+        expect(TRANSACTION_TYPE_ORDER.map(formatTransactionType)).toEqual(['Despesa', 'Receita', 'Transferência']);
     });
 });
 
@@ -185,6 +189,12 @@ describe('confirmação de exclusão (perfis §5.3)', () => {
         });
         expect((await deletionOf(partial.id)).description).toBe(
             'O pagamento parcial de R$ 100,00 sai da fatura de nov/2026 do cartão Roxinho: o valor volta a pesar na fatura e retorna à conta Nubank.',
+        );
+
+        // A parte paga de um lançamento (transacoes §2.4) avisa que o valor volta ao original.
+        const part = await world.ok('transactions.payPartially', { id: s.expenseId, amount: 300, paymentDate: '2026-10-03' });
+        expect((await deletionOf(part.id)).description).toBe(
+            'O lançamento de R$ 300,00 sai do extrato de out/2026, e os saldos da conta Nubank são recalculados desse mês em diante. O valor volta a ser devido no lançamento de origem, se ele ainda estiver pendente.',
         );
     });
 });

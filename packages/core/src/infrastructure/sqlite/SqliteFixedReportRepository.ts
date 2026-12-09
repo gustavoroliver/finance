@@ -85,7 +85,7 @@ export class SqliteFixedReportRepository implements FixedReportRepository {
      * (banco-de-dados §4.13, sinal de `value` e encargos), só dos lançamentos sem série e pagos,
      * pelo mês de caixa — o do extrato. Quatro caminhos levam dinheiro às contas do total:
      * - o lançamento de uma conta do total, na origem (a receita soma, os demais tipos subtraem, os
-     *   encargos saem) e, na transferência ou no investimento para outra conta do total, também no
+     *   encargos saem) e, na transferência para outra conta do total, também no
      *   destino — as duas pernas se anulam, e sobram os encargos;
      * - a transferência que chega a uma conta do total vinda de fora dele (outro perfil, ou conta
      *   fora do total), que só soma o valor;
@@ -121,7 +121,7 @@ export class SqliteFixedReportRepository implements FixedReportRepository {
                     FROM transactions t
                     JOIN bank_statements bs ON bs.id = t.bank_statement_id AND bs.deleted_at IS NULL
                     JOIN accounts a ON a.id = bs.account_id AND ${totalAccount('a')}
-                    LEFT JOIN accounts da ON da.id = t.destination_account_id AND t.type IN (:transference, :investment) AND ${totalAccount('da')}
+                    LEFT JOIN accounts da ON da.id = t.destination_account_id AND t.type = :transference AND ${totalAccount('da')}
                     WHERE t.deleted_at IS NULL AND t.recurrence_id IS NULL AND t.invoice_id IS NULL AND ${paid}
                     UNION ALL
                     SELECT bs.year * 100 + bs.month, t.value
@@ -130,7 +130,7 @@ export class SqliteFixedReportRepository implements FixedReportRepository {
                     JOIN accounts oa ON oa.id = bs.account_id AND oa.deleted_at IS NULL
                     JOIN accounts da ON da.id = t.destination_account_id AND ${totalAccount('da')}
                     WHERE t.deleted_at IS NULL AND t.recurrence_id IS NULL AND t.invoice_id IS NULL AND ${paid}
-                        AND t.type IN (:transference, :investment)
+                        AND t.type = :transference
                         AND NOT (oa.profile_id = :profileId AND oa.consider_balance = 1)
                     UNION ALL
                     SELECT ps.year * 100 + ps.month, ${origin}
@@ -158,7 +158,6 @@ export class SqliteFixedReportRepository implements FixedReportRepository {
                     income: TRANSACTION_TYPE_CODE.income,
                     expense: TRANSACTION_TYPE_CODE.expense,
                     transference: TRANSACTION_TYPE_CODE.transference,
-                    investment: TRANSACTION_TYPE_CODE.investment,
                 },
             )
             .map((row) => {

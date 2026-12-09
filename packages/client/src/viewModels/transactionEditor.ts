@@ -27,11 +27,10 @@ const TYPE_LABELS: Readonly<Record<TransactionResponse['type'], string>> = {
     expense: 'Despesa',
     income: 'Receita',
     transference: 'Transferência',
-    investment: 'Investimento',
 };
 
 /** Tipos na ordem do seletor: despesa primeiro, o lançamento mais comum. */
-export const TRANSACTION_TYPE_ORDER: readonly TransactionResponse['type'][] = ['expense', 'income', 'transference', 'investment'];
+export const TRANSACTION_TYPE_ORDER: readonly TransactionResponse['type'][] = ['expense', 'income', 'transference'];
 
 /**
  * @param type Tipo do lançamento.
@@ -82,12 +81,12 @@ export function transactionSourceOptions(params: {
 }
 
 /**
- * Contas oferecidas como destino de transferência ou investimento, com a mesma regra da origem
+ * Contas oferecidas como destino de transferência, com a mesma regra da origem
  * para as desativadas. A conta de origem fica de fora: o núcleo recusa a transferência para a
  * própria conta, que não moveria dinheiro nenhum.
  * Regra de negócio (Transferência entre perfis): as contas de outros perfis entram depois das
- * do perfil, com o perfil no nome, só numa transferência que sai de uma conta — investimento
- * fica no perfil, e a transferência que sai de um cartão (pagamento parcial) não pode cruzar
+ * do perfil, com o perfil no nome, só numa transferência que sai de uma conta — a
+ * transferência que sai de um cartão (pagamento parcial) não pode cruzar
  * perfis (`TransactionComposer.requireDestination`). Oferecer o que o núcleo recusaria só
  * trocaria a escolha por um erro ao salvar.
  *
@@ -355,7 +354,8 @@ export interface TransactionDeletionText {
  * genérico (perfis §5.3).
  * Regra de negócio (Fatura, banco-de-dados §4.7): excluir o pagamento parcial devolve o valor à
  * fatura e à conta que pagou. Regra de negócio (Saldos): excluir de um extrato recalcula a conta
- * dali em diante; numa transferência, as duas contas.
+ * dali em diante; numa transferência, as duas contas. Regra de negócio (Transações, transacoes
+ * §2.4): excluir a parte paga de um lançamento devolve o valor a ele, se ele ainda estiver pendente.
  *
  * @param params.transaction Lançamento a excluir.
  * @param params.accounts Contas do perfil, desativadas incluídas, para os nomes.
@@ -383,5 +383,6 @@ export function describeTransactionDeletion(params: {
         return { title, description };
     }
     const accounts = destination === null ? `da conta ${accountName(container.accountId)}` : `das contas ${accountName(container.accountId)} e ${destination}`;
-    return { title, description: `O lançamento de ${amount} sai do extrato de ${month}, e os saldos ${accounts} são recalculados desse mês em diante.` };
+    const partial = transaction.partialOfId === null ? '' : ' O valor volta a ser devido no lançamento de origem, se ele ainda estiver pendente.';
+    return { title, description: `O lançamento de ${amount} sai do extrato de ${month}, e os saldos ${accounts} são recalculados desse mês em diante.${partial}` };
 }

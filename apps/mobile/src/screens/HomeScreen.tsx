@@ -1,33 +1,26 @@
 import {
     formatMoney,
-    markedPaidMessage,
     overviewAccounts,
     overviewCardRows,
     pendingBadge,
-    pendingPanel,
     useAccounts,
-    useCoreMutation,
     useCreditCards,
     useNextInvoices,
     useOverviewPending,
     type OverviewAccountRow,
     type OverviewCardRow,
-    type PendingRow,
 } from '@finance/client';
 import { useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useActiveProfile } from '../shell/ActiveProfile.tsx';
 import { ProfileButton } from '../shell/ProfileSheet.tsx';
-import { invoiceRoute, ROUTES } from '../shell/routes.ts';
+import { invoiceRoute, pendingTransactionsRoute, ROUTES } from '../shell/routes.ts';
 import { Screen } from '../shell/Screen.tsx';
 import { ScreenHeader } from '../shell/ScreenHeader.tsx';
 import { useReferenceMonth } from '../shell/useReferenceMonth.ts';
 import { AppText } from '../ui/AppText.tsx';
 import { EmptyState, QueryView } from '../ui/states.tsx';
-
-/** Cor do valor pelo sentido do dinheiro; o sinal e o ⇄ já vêm no texto (desktop §7.3). */
-const VALUE_TONE: Readonly<Record<PendingRow['tone'], string>> = { in: 'text-in', out: 'text-out', transfer: 'text-ink' };
 
 /**
  * Título de bloco do Início, com o link "Ver todas" que leva à lista completa.
@@ -51,142 +44,32 @@ function BlockTitle({ title, link, onLink }: { readonly title: string; readonly 
 }
 
 /**
- * Uma linha de atrasado ou em aberto: nome, data e distância, onde, valor e a ação.
- *
- * @param props.row Linha já formatada pelo `pendingPanel` do `client`.
- * @param props.first Se é a primeira do grupo.
- * @param props.busy Se uma marcação está em andamento.
- * @param props.onMarkPaid Marca o lançamento como pago ou recebido.
- * @param props.onOpenInvoice Abre a fatura da linha, pelo cartão e pela competência (a linha de
- * fatura não se paga daqui).
- * @return A linha.
- */
-function PendingItem(props: { readonly row: PendingRow; readonly first: boolean; readonly busy: boolean; readonly onMarkPaid: (row: PendingRow, transactionId: string) => void; readonly onOpenInvoice: (creditCardId: string, period: string) => void }): ReactNode {
-    const { row, first, busy, onMarkPaid, onOpenInvoice } = props;
-    const action = row.action;
-    return (
-        <View className={`gap-1.5 px-3.5 py-2.5 ${first ? '' : 'border-t border-line2'}`}>
-            <View className="flex-row items-start justify-between gap-2.5">
-                <View className="min-w-0 flex-1">
-                    <AppText numberOfLines={1}>{row.name}</AppText>
-                    <AppText className={`text-12 ${row.overdue ? 'text-warn-ink' : 'text-muted'}`}>
-                        {row.date} · {row.when}
-                    </AppText>
-                    <AppText className="text-12 text-muted" numberOfLines={1}>{row.where}</AppText>
-                </View>
-                <AppText className={`font-semibold ${VALUE_TONE[row.tone]}`}>{row.value}</AppText>
-            </View>
-            {action !== null && (
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${action.label}: ${row.name}`}
-                    disabled={busy}
-                    onPress={() => {
-                        if (action.kind === 'markPaid') {
-                            onMarkPaid(row, action.transactionId);
-                        } else {
-                            onOpenInvoice(action.creditCardId, action.period);
-                        }
-                    }}
-                    className="min-h-11 items-center justify-center self-start rounded-10 border border-line px-3 active:bg-line2"
-                >
-                    <AppText className="text-13 text-accent">{action.label}</AppText>
-                </Pressable>
-            )}
-        </View>
-    );
-}
-
-/**
- * Atrasados no topo do Início (visao-do-mes §4): o que o selo da Visão geral do desktop
- * mostra, numa seção — o celular não tem espaço ao lado do título nem *hover* para um popover.
- * O conteúdo e os textos vêm do `client` (`pendingBadge`, `pendingPanel`), os mesmos do desktop.
- * Regra de negócio (Visão geral): marcar daqui grava o pagamento com a data de hoje
- * (`transactions.setPaid`); o "Desfazer" volta o lançamento a pendente.
+ * Selo de atrasados no topo do Início (visao-do-mes §6): só o resumo, sem a lista — a lista
+ * ocupava a tela inicial inteira. O texto vem do `pendingBadge` do `client`, o mesmo do desktop; o
+ * toque leva a Transações já filtrada pelos pendentes, onde cada um se marca como pago.
  *
  * @param props.profileId Perfil ativo.
- * @return A seção.
+ * @return O selo.
  */
 function PendingSection({ profileId }: { readonly profileId: string }): ReactNode {
     const pending = useOverviewPending({ profileId });
-    const setPaid = useCoreMutation('transactions.setPaid');
     const router = useRouter();
-    const [marked, setMarked] = useState<{ readonly transactionId: string; readonly message: string } | null>(null);
-
-    /**
-     * @param row Linha marcada.
-     * @param transactionId Lançamento a marcar.
-     */
-    const markPaid = (row: PendingRow, transactionId: string): void => {
-        const today = pending.data?.today;
-        setPaid.mutate({ id: transactionId, paid: true }, {
-            onSuccess: () => {
-                setMarked({ transactionId, message: today === undefined ? '' : markedPaidMessage(row, today) });
-            },
-        });
-    };
-
-    /** Volta o último lançamento marcado a pendente. */
-    const undo = (): void => {
-        if (marked !== null) {
-            setPaid.mutate({ id: marked.transactionId, paid: false }, {
-                onSuccess: () => {
-                    setMarked(null);
-                },
-            });
-        }
-    };
-
     return (
         <QueryView query={pending} loadingLabel="Abrindo os atrasados…">
             {(data) => {
                 const badge = pendingBadge(data);
-                const panel = pendingPanel(data);
-                /**
-                 * Abre a fatura na aba Cartões, onde ela se paga.
-                 *
-                 * @param creditCardId Cartão da fatura.
-                 * @param invoicePeriod Competência da fatura.
-                 */
-                const openInvoice = (creditCardId: string, invoicePeriod: string): void => {
-                    router.push(invoiceRoute(creditCardId, invoicePeriod));
-                };
+                const text = `${badge.tone === 'warn' ? '⚠' : '✓'} ${badge.title}${badge.detail === null ? '' : ` · ${badge.detail}`}`;
                 return (
-                    <View className="gap-1.5">
-                        <View accessibilityRole="summary" className={`flex-row flex-wrap items-center gap-1.5 self-start rounded-full border px-3 py-1.5 ${badge.tone === 'warn' ? 'border-warn-ink bg-warn-bg' : 'border-ok-ink bg-ok-bg'}`}>
-                            <AppText className={`text-13 font-medium ${badge.tone === 'warn' ? 'text-warn-ink' : 'text-ok-ink'}`}>
-                                {badge.tone === 'warn' ? '⚠' : '✓'} {badge.title}
-                                {badge.detail === null ? '' : ` · ${badge.detail}`}
-                            </AppText>
-                        </View>
-                        {marked !== null && (
-                            <View accessibilityRole="alert" className="flex-row items-center justify-between gap-2 rounded-10 bg-surface2 px-3">
-                                <AppText className="flex-1 text-12 text-muted">{marked.message}</AppText>
-                                <Pressable accessibilityRole="button" disabled={setPaid.isPending} onPress={undo} className="min-h-11 justify-center px-2">
-                                    <AppText className="text-13 text-accent">Desfazer</AppText>
-                                </Pressable>
-                            </View>
-                        )}
-                        {setPaid.isError && <AppText accessibilityRole="alert" className="text-12 text-danger">{setPaid.error.message}</AppText>}
-                        {panel.overdue.length > 0 && (
-                            <View className="overflow-hidden rounded-12 border border-line bg-surface">
-                                {panel.overdue.map((row, index) => (
-                                    <PendingItem key={row.key} row={row} first={index === 0} busy={setPaid.isPending} onMarkPaid={markPaid} onOpenInvoice={openInvoice} />
-                                ))}
-                            </View>
-                        )}
-                        {panel.upcoming.length > 0 && (
-                            <>
-                                <AppText className="mt-1.5 text-12 font-semibold text-muted">Em aberto até o fim do mês</AppText>
-                                <View className="overflow-hidden rounded-12 border border-line bg-surface">
-                                    {panel.upcoming.map((row, index) => (
-                                        <PendingItem key={row.key} row={row} first={index === 0} busy={setPaid.isPending} onMarkPaid={markPaid} onOpenInvoice={openInvoice} />
-                                    ))}
-                                </View>
-                            </>
-                        )}
-                        <AppText className="text-12 text-muted">{panel.footer}</AppText>
-                    </View>
+                    <Pressable
+                        accessibilityRole="link"
+                        accessibilityLabel={`${text}. Ver os pendentes em Transações`}
+                        onPress={() => {
+                            router.push(pendingTransactionsRoute());
+                        }}
+                        className={`min-h-11 flex-row flex-wrap items-center gap-1.5 self-start rounded-full border px-3 py-1.5 ${badge.tone === 'warn' ? 'border-warn-ink bg-warn-bg' : 'border-ok-ink bg-ok-bg'}`}
+                    >
+                        <AppText className={`text-13 font-medium ${badge.tone === 'warn' ? 'text-warn-ink' : 'text-ok-ink'}`}>{text} ›</AppText>
+                    </Pressable>
                 );
             }}
         </QueryView>
@@ -248,7 +131,7 @@ function CardItem({ row, first, onPress }: { readonly row: OverviewCardRow; read
 }
 
 /**
- * Início (visao-do-mes §6): os atrasados no topo, o saldo
+ * Início (visao-do-mes §6): o selo de atrasados no topo, o saldo
  * consolidado com o previsto do fim do mês, as contas — as de fora do total à parte — e a fatura
  * do mês de cada cartão. Todos os números vêm dos view-models do desktop (`overviewAccounts`,
  * `overviewCardRows`) e do mesmo total da tela Contas, para os apps nunca discordarem.

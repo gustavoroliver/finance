@@ -64,8 +64,8 @@ export function groupTransactionsByDay(table: TransactionTable): readonly Transa
 
 /**
  * Entradas e saídas das linhas visíveis, separadas pelo sinal do efeito.
- * Regra de negócio (Transações): conta as mesmas linhas do resultado — as transferências e os
- * investimentos dentro do perfil ficam de fora, porque só movem dinheiro entre contas do próprio
+ * Regra de negócio (Transações): conta as mesmas linhas do resultado — as transferências
+ * dentro do perfil ficam de fora, porque só movem dinheiro entre contas do próprio
  * perfil —, para que entradas mais saídas deem sempre o resultado.
  *
  * @param table Tabela de Transações já filtrada.

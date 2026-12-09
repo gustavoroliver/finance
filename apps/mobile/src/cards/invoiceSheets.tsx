@@ -1,4 +1,5 @@
 import {
+    buildInstallmentAdvance,
     currentDate,
     defaultPartialPaymentAccount,
     describeError,
@@ -14,6 +15,9 @@ import {
     readPayInvoiceForm,
     reportRejection,
     subCategoryOptions,
+    toggleAdvanceInstallment,
+    toggleAdvancePurchase,
+    useAdvanceableInstallments,
     useCategoryTree,
     useCoreMutation,
     useStatement,
@@ -23,18 +27,20 @@ import {
 import type { AccountResponse, InvoiceResponse } from '@finance/core';
 import { useState, type ReactNode } from 'react';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useActiveProfile } from '../shell/ActiveProfile.tsx';
 import { AppText } from '../ui/AppText.tsx';
 import { Button } from '../ui/Button.tsx';
+import { Icon } from '../ui/Icon.tsx';
 import { FormGroup, FormRow, RowInput, toFieldErrors } from '../ui/form.tsx';
 import { RowDate, RowSearchSelect } from '../ui/pickers.tsx';
 import { Sheet } from '../ui/Sheet.tsx';
+import { QueryView } from '../ui/states.tsx';
 
 /*
- * Ações sobre a fatura no celular (cartoes-e-faturas §7): pagar, pagamento parcial e reabrir,
- * com as mesmas regras e frases do desktop. Cada uma diz antes o que muda no saldo da conta,
- * porque as três mexem no extrato de uma conta que não está na tela.
+ * Ações sobre a fatura no celular (cartoes-e-faturas §7): pagar, pagamento parcial, reabrir e
+ * adiantar parcelas, com as mesmas regras e frases do desktop. Cada uma diz antes o que muda — no
+ * saldo da conta ou no total da fatura —, porque todas mexem em números que não estão na folha.
  */
 
 /** A fatura sobre a qual a ação age, com o que as frases precisam. */
@@ -294,6 +300,105 @@ export function ReopenInvoiceSheet({ target, onClose }: { readonly target: Invoi
                     reopen.mutateAsync({ invoiceId: invoice.id }).then(onClose, () => undefined);
                 }}
             />
+            <Button label="Cancelar" variant="secondary" onPress={onClose} />
+        </Sheet>
+    );
+}
+
+/** A fatura que recebe as parcelas adiantadas; pode ainda não existir (nada caiu nela). */
+export interface InstallmentAdvanceTarget {
+    readonly creditCardId: string;
+    readonly creditCardName: string;
+    /** Competência `YYYY-MM` da fatura mostrada. */
+    readonly period: string;
+}
+
+/**
+ * Adiantar parcelas (cartoes-e-faturas §2.5): as compras parceladas com as parcelas em faturas em
+ * aberto depois desta, uma linha marcável por parcela, e o total da fatura antes → depois — o
+ * mesmo `buildInstallmentAdvance` do desktop. Regra de negócio (Fatura): o usuário marca cada
+ * parcela, porque só ele sabe quais o banco antecipou.
+ *
+ * @param props.target Fatura mostrada, em aberto, que recebe as parcelas.
+ * @param props.onClose Fecha a folha, depois de adiantar ou ao desistir.
+ * @return A folha.
+ */
+export function AdvanceInstallmentsSheet({ target, onClose }: { readonly target: InstallmentAdvanceTarget; readonly onClose: () => void }): ReactNode {
+    const query = useAdvanceableInstallments({ creditCardId: target.creditCardId, period: target.period });
+    const advance = useCoreMutation('invoices.advanceInstallments');
+    const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+    return (
+        <Sheet open title={`Adiantar para a fatura de ${formatMonthShort(target.period)}`} onClose={onClose}>
+            <AppText className="text-13 text-muted">Marque as parcelas que o banco antecipou. Cada uma sai da fatura em que está e entra nesta, com o mesmo valor.</AppText>
+            <QueryView query={query} loadingLabel="Procurando as parcelas…">
+                {(data) => {
+                    const view = buildInstallmentAdvance(data, selected);
+                    if (view.purchases.length === 0) {
+                        return <AppText className="text-ink2">Nenhuma compra parcelada tem parcelas em faturas em aberto depois desta.</AppText>;
+                    }
+                    return (
+                        <>
+                            {view.purchases.map((purchase) => (
+                                <View key={purchase.recurrenceId} className="gap-1.5">
+                                    <View className="flex-row items-center justify-between gap-3">
+                                        <View className="min-w-0 flex-1">
+                                            <AppText className="font-semibold" numberOfLines={1}>{purchase.name}</AppText>
+                                            <AppText className="text-12 text-muted">{purchase.detail}</AppText>
+                                        </View>
+                                        <Pressable
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`${purchase.allSelected ? 'Desmarcar' : 'Marcar'} todas as parcelas de ${purchase.name}`}
+                                            onPress={() => {
+                                                setSelected((current) => toggleAdvancePurchase(current, purchase));
+                                            }}
+                                            className="min-h-11 justify-center"
+                                        >
+                                            <AppText className="text-13 text-accent">{purchase.allSelected ? 'Desmarcar todas' : 'Marcar todas'}</AppText>
+                                        </Pressable>
+                                    </View>
+                                    <View className="overflow-hidden rounded-12 border border-line">
+                                        {purchase.options.map((option, index) => (
+                                            <Pressable
+                                                key={option.transactionId}
+                                                accessibilityRole="checkbox"
+                                                accessibilityState={{ checked: option.selected }}
+                                                accessibilityLabel={`Parcela ${option.label} de ${purchase.name}, ${option.invoiceText}, ${option.amountText}`}
+                                                onPress={() => {
+                                                    setSelected((current) => toggleAdvanceInstallment(current, option.transactionId));
+                                                }}
+                                                className={`min-h-12.5 flex-row items-center gap-3 px-3.5 active:bg-line2 ${option.selected ? 'bg-soft' : 'bg-surface'} ${index === 0 ? '' : 'border-t border-line2'}`}
+                                            >
+                                                <View className="w-6 items-center">{option.selected && <Icon name="check" tone="soft-ink" />}</View>
+                                                <AppText className={`w-12 ${option.selected ? 'font-medium text-soft-ink' : ''}`}>{option.label}</AppText>
+                                                <AppText className="flex-1 text-13 text-muted">{option.invoiceText}</AppText>
+                                                <AppText>{option.amountText}</AppText>
+                                            </Pressable>
+                                        ))}
+                                    </View>
+                                </View>
+                            ))}
+                            <View accessibilityLiveRegion="polite" className="gap-0.5 rounded-10 bg-surface2 px-3 py-2.5">
+                                <AppText className="text-13 text-ink2">{view.summary.text}</AppText>
+                                {view.summary.totalChange !== null && <AppText className="text-13 text-ink2">{view.summary.totalChange}</AppText>}
+                            </View>
+                            {advance.error !== null && (
+                                <AppText accessibilityRole="alert" className="text-13 text-danger">
+                                    {describeError(advance.error.error).message}
+                                </AppText>
+                            )}
+                            <Button
+                                label={view.summary.submitLabel}
+                                disabled={view.summary.count === 0}
+                                {...(view.summary.count === 0 ? { accessibilityHint: 'Marque ao menos uma parcela.' } : {})}
+                                busy={advance.isPending}
+                                onPress={() => {
+                                    advance.mutateAsync({ creditCardId: target.creditCardId, period: target.period, transactionIds: [...selected] }).then(onClose, () => undefined);
+                                }}
+                            />
+                        </>
+                    );
+                }}
+            </QueryView>
             <Button label="Cancelar" variant="secondary" onPress={onClose} />
         </Sheet>
     );

@@ -290,6 +290,14 @@ export function useInvoicesByCard(input: CoreInput<'invoices.listByCard'> | null
     return useCoreQuery('invoices.listByCard', input);
 }
 
+/**
+ * @param input Cartão e competência da fatura de destino; `null` deixa a consulta parada.
+ * @return A fatura de destino e as compras parceladas com parcelas a adiantar (cartoes-e-faturas §2.5).
+ */
+export function useAdvanceableInstallments(input: CoreInput<'invoices.advanceableInstallments'> | null): Query<'invoices.advanceableInstallments'> {
+    return useCoreQuery('invoices.advanceableInstallments', input);
+}
+
 /** Faturas de vários cartões juntas, e se alguma consulta ainda carrega. */
 export interface CardsInvoices {
     readonly invoices: readonly InvoiceResponse[];

@@ -80,7 +80,7 @@ export interface TransactionRepository {
     /**
      * @param accountId Conta de destino.
      * @param period Mês da data de caixa — pagamento, ou vencimento em aberto.
-     * @return As transferências e investimentos vivos que chegam à conta naquele mês.
+     * @return As transferências vivas que chegam à conta naquele mês.
      */
     listIncoming(accountId: AccountId, period: YearMonth): readonly Transaction[];
 
@@ -88,7 +88,8 @@ export interface TransactionRepository {
      * @param profileId Perfil consultado.
      * @param from Primeira data incluída.
      * @param to Última data incluída.
-     * @return As transações vivas do perfil com `due_date` no intervalo, por data, mais as
+     * @return As transações vivas do perfil com a data de caixa (na conta) ou o vencimento (no cartão)
+     * no intervalo, por data, mais as
      * transferências de outros perfis que chegam a uma conta dele (com o `profileId` da origem).
      */
     listByProfileBetween(profileId: ProfileId, from: LocalDate, to: LocalDate): readonly Transaction[];

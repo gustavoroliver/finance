@@ -14,7 +14,7 @@ com séries fixas até alguns anos à frente, parcelamentos e compras em cartõe
 | Entra | Não entra |
 |---|---|
 | CSV em UTF-8 ou Latin-1 (windows-1252), separador `,` `;` ou tabulação, decimal com ponto ou vírgula | XLSX e a escolha de aba |
-| Arquivo de um tipo (despesas, receitas, transferências) ou com coluna de tipo | Investimento: nenhum export conhecido o distingue de uma transferência, e adivinhar mudaria quem alimenta uma meta |
+| Arquivo de um tipo (despesas, receitas, transferências) ou com coluna de tipo | |
 | Contas e cartões novos ou ligados a existentes, em qualquer perfil já criado | Criar perfil dentro do assistente |
 | Séries fixas e parceladas agrupadas numa recorrência do app | Sócio e meta (o arquivo não traz) |
 | Faturas pagas pela data de pagamento das compras | Proveniência: reimportar o mesmo arquivo duplica (§7) |

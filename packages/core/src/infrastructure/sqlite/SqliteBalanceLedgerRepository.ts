@@ -143,7 +143,7 @@ export class SqliteBalanceLedgerRepository implements BalanceLedgerRepository {
     }
 
     /**
-     * Transferências e investimentos que chegam à conta caem no mês da **data de caixa**
+     * Transferências que chegam à conta caem no mês da **data de caixa**
      * (`cashDateSql`: pagamento, ou vencimento em aberto), a mesma que decide o extrato da
      * origem — a transferência é uma linha só, com uma data só dos dois lados
      * (banco-de-dados §4.13). Não usa o mês do contêiner de origem porque a origem pode ser

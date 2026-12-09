@@ -133,7 +133,7 @@ Os Services ([services/](../../../packages/core/src/services/)) implementam os c
 as regras que relacionam várias linhas ou tabelas, montam o grafo de objetos (ids incluídos), gravam
 pelos Repositories e disparam o recálculo de saldos. Exemplos: `TransactionService` e
 `TransactionComposer` (o ponto de controle de validação dos lançamentos), `RecurrenceService`,
-`InvoiceService`, `CascadeDeletionService`, `BalanceRecalculationService`.
+`InvoiceService`, `InstallmentAdvanceService`, `CascadeDeletionService`, `BalanceRecalculationService`.
 
 A [`UnitOfWork`](../../../packages/core/src/services/UnitOfWork.ts) é como um caso de uso inteiro
 acontece numa **única transação de banco** — gravar o lançamento, garantir extrato e fatura,
@@ -214,9 +214,9 @@ As rotas são agrupadas por área, no formato `área.ação`:
 | Cartões | `creditCards.list/create/update/disable/enable/deletionImpact/delete` |
 | Classificação | `categories.tree/create/update/delete`, `subCategories.create/update/delete`, `tags.list/create/update/delete` |
 | Sócios, anotações, metas | `partners.list/save`, `notes.*`, `goals.list/options/contributions/create/update/archive/unarchive/delete` |
-| Lançamentos | `transactions.create/update/delete/get/listByPeriod/nameSuggestions/setPaid/setPartner` |
+| Lançamentos | `transactions.create/update/delete/get/listByPeriod/nameSuggestions/setPaid/payPartially/setPartner` |
 | Recorrências | `recurrences.list/occurrences/preview/planCreate/planUpdate/planDelete/topUp` |
-| Extratos, saldos, faturas | `statements.get/profileInvoices`, `balances.ofProfile/rebuildAccount`, `invoices.suggest/get/listByCard/pay/reopen` |
+| Extratos, saldos, faturas | `statements.get/profileInvoices`, `balances.ofProfile/rebuildAccount`, `invoices.suggest/get/listByCard/pay/reopen/advanceableInstallments/advanceInstallments` |
 | Integridade | `integrity.verifyBalances` |
 | Relatórios e visão do mês | `reports.*`, `reports.byPartner/entriesWithoutPartner/balanceProjection`, `overview.spending/pending/nextInvoices` |
 | Importação | `imports.run` |

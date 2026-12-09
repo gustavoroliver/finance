@@ -181,6 +181,7 @@ export class RecurrenceService {
                     profileId: profile.id,
                     recurrenceId: recurrence.id,
                     occurrence,
+                    partialOfId: null,
                 });
                 this.transactions.insert(transaction);
                 impact = impact.merge(resolved.impact).merge(this.impacts.ofTransaction(transaction));
@@ -673,6 +674,7 @@ export class RecurrenceService {
             profileId: profile.id,
             recurrenceId: recurrence.id,
             occurrence,
+            partialOfId: null,
         });
         this.transactions.insert(transaction);
         return { transaction, impact: resolved.impact.merge(this.impacts.ofTransaction(transaction)) };

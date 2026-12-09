@@ -195,7 +195,7 @@ describe('Contas (contas §6)', () => {
 
         await fireEvent.press(screen.getByRole('button', { name: 'Ações da conta' }));
         await fireEvent.press(within(lastSheet()).getByRole('button', { name: 'Excluir conta…' }));
-        expect(await screen.findByText('• 1 transferência ou investimento recebido de outra conta')).toBeOnTheScreen();
+        expect(await screen.findByText('• 1 transferência recebida de outra conta')).toBeOnTheScreen();
         expect(screen.getByText('O saldo desta outra conta vai mudar: Nubank.')).toBeOnTheScreen();
         expect(screen.getByRole('button', { name: 'Excluir conta' })).toBeDisabled();
 

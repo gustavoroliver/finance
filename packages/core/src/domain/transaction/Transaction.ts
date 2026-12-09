@@ -2,8 +2,8 @@ import type { Currency } from '../shared/Currency.ts';
 import { BusinessRuleViolation, InvalidValueError } from '../shared/errors.ts';
 import type { AccountId, GoalId, PartnerId, ProfileId, RecurrenceId, SubCategoryId, TagId, TransactionId } from '../shared/ids.ts';
 import type { LocalDate } from '../shared/LocalDate.ts';
-import type { Money } from '../shared/Money.ts';
-import type { TransactionContainer } from './TransactionContainer.ts';
+import { Money } from '../shared/Money.ts';
+import type { InvoiceContainer, TransactionContainer } from './TransactionContainer.ts';
 import { destinationEffect, feedsGoal, movesToDestination, originEffect, withdrawsFromGoal, type TransactionType } from './TransactionType.ts';
 
 const NAME_MAX_LENGTH = 100;
@@ -56,11 +56,15 @@ export interface TransactionProps extends TransactionContent {
      * chave do id determinístico da ocorrência (banco-de-dados §4.12).
      */
     readonly occurrence: number | null;
+    /**
+     * Lançamento de que esta transação é um pagamento parcial (transacoes §2.4); `null` fora
+     * disso. Só registro de onde o valor saiu: o saldo nunca lê o vínculo, e o usuário não o edita.
+     */
+    readonly partialOfId: TransactionId | null;
 }
 
 /**
- * Toda movimentação de dinheiro — receita, despesa, transferência ou investimento
- * (banco-de-dados §4.13). A entidade guarda os invariantes que relacionam campos da
+ * Toda movimentação de dinheiro — receita, despesa ou transferência (banco-de-dados §4.13). A entidade guarda os invariantes que relacionam campos da
  * própria linha; o que depende de outras linhas (posse das referências, perfil
  * empresarial) é verificado no ponto de controle da camada Service (banco-de-dados §3.10).
  */
@@ -69,6 +73,7 @@ export class Transaction implements TransactionProps {
     public readonly profileId: ProfileId;
     public readonly recurrenceId: RecurrenceId | null;
     public readonly occurrence: number | null;
+    public readonly partialOfId: TransactionId | null;
     public readonly type: TransactionType;
     public readonly container: TransactionContainer;
     public readonly subCategoryId: SubCategoryId;
@@ -94,6 +99,7 @@ export class Transaction implements TransactionProps {
         this.profileId = props.profileId;
         this.recurrenceId = props.recurrenceId;
         this.occurrence = props.occurrence;
+        this.partialOfId = props.partialOfId;
         this.type = props.type;
         this.container = props.container;
         this.subCategoryId = props.subCategoryId;
@@ -138,7 +144,8 @@ export class Transaction implements TransactionProps {
     }
 
     /**
-     * Edita os campos do usuário. Identidade, tipo e vínculo com a recorrência não mudam: o id
+     * Edita os campos do usuário. Identidade, tipo e vínculos com a recorrência e com o lançamento
+     * pago em parte não mudam: o id
      * de uma ocorrência é derivado do número dela na série e nunca é recalculado
      * (recorrencias §4.1; sincronizacao §3.7), e o tipo é fixo desde a criação (`assertTypeKept`). O perfil só muda
      * quando a edição move a transação para outro perfil (banco-de-dados §4.13): é ele que diz
@@ -152,7 +159,7 @@ export class Transaction implements TransactionProps {
      */
     public revise(content: TransactionContent, profileId: ProfileId = this.profileId): Transaction {
         this.assertTypeKept(content.type);
-        return new Transaction(Transaction.validated({ ...content, id: this.id, profileId, recurrenceId: this.recurrenceId, occurrence: this.occurrence }));
+        return new Transaction(Transaction.validated({ ...content, id: this.id, profileId, recurrenceId: this.recurrenceId, occurrence: this.occurrence, partialOfId: this.partialOfId }));
     }
 
     /**
@@ -189,27 +196,21 @@ export class Transaction implements TransactionProps {
      * @return Uma nova transação com a situação trocada.
      */
     public withPaymentDate(paymentDate: LocalDate | null, container: TransactionContainer): Transaction {
-        return new Transaction({
-            id: this.id,
-            profileId: this.profileId,
-            recurrenceId: this.recurrenceId,
-            occurrence: this.occurrence,
-            type: this.type,
-            container,
-            subCategoryId: this.subCategoryId,
-            destinationAccountId: this.destinationAccountId,
-            partnerId: this.partnerId,
-            goalId: this.goalId,
-            goalWithdrawal: this.goalWithdrawal,
-            name: this.name,
-            description: this.description,
-            value: this.value,
-            charges: this.charges,
-            origin: this.origin,
-            dueDate: this.dueDate,
-            paymentDate,
-            tagIds: this.tagIds,
-        });
+        return new Transaction({ ...this.props(), container, paymentDate });
+    }
+
+    /**
+     * Leva a transação para outra fatura do mesmo cartão, sem a edição completa — o adiantamento
+     * de parcelas (cartoes-e-faturas §2.5). Data, valor e vínculo com a série ficam como estão:
+     * a parcela 11/12 adiantada continua sendo a 11/12, só que cobrada antes. Não revalida o
+     * conteúdo pelo mesmo motivo de `withPaymentDate`: o contêiner não participa de nenhum
+     * invariante da linha (banco-de-dados §4.13).
+     *
+     * @param container Fatura de destino, já garantida pelo Service.
+     * @return Uma nova transação na fatura de destino.
+     */
+    public inInvoice(container: InvoiceContainer): Transaction {
+        return this.withPaymentDate(this.paymentDate, container);
     }
 
     /**
@@ -222,16 +223,93 @@ export class Transaction implements TransactionProps {
      * @return Uma nova transação com o sócio trocado.
      */
     public withPartner(partnerId: PartnerId | null): Transaction {
-        return new Transaction({
+        return new Transaction({ ...this.props(), partnerId });
+    }
+
+    /**
+     * Registra o pagamento de uma parte do lançamento em aberto, dividindo-o em dois.
+     * Regra de negócio (Transações, transacoes §2.4): a parte paga vira um lançamento próprio,
+     * **já pago**, com a data do pagamento e o mesmo conteúdo (tipo, classificação, tags, destino,
+     * meta, sócio, vencimento); este fica com o **restante**, ainda em aberto, e com os encargos.
+     * Dividir, e não guardar um "valor pago" na linha, mantém cada lançamento com uma data de caixa
+     * só, e nenhum cálculo de saldo ou relatório ganha um caso especial (decisoes, ADR 93). O
+     * vencimento igual mantém as duas partes no mesmo mês da lista de Transações; o extrato de cada
+     * uma continua sendo o da sua data de caixa. A parte paga fica fora da série: o número da
+     * ocorrência continua sendo do restante.
+     * Não revalida o conteúdo pelo mesmo motivo de `withPaymentDate`: uma transferência antiga que
+     * perdeu o destino por `ON DELETE SET NULL` ainda pode ser paga em parte.
+     *
+     * @param amount Valor pago, positivo e na moeda do perfil; é arredondado na precisão da moeda
+     * antes de dividir, e o sinal do lançamento é aplicado aqui, para que a devolução (receita
+     * negativa) também possa ser paga em parte.
+     * @param paymentDate Data em que o dinheiro se moveu; decide o extrato da parte paga.
+     * @param paymentId Id da parte paga, gerado pela aplicação (banco-de-dados §3.5).
+     * @param paymentContainer Extrato do mês da data do pagamento, já garantido pelo Service.
+     * @return O restante (este lançamento, com o valor reduzido) e a parte paga, nova.
+     * @throws {BusinessRuleViolation} Quando o lançamento é de cartão (`partial-payment-requires-account`),
+     * já está pago (`partial-payment-already-paid`) ou o valor não fica abaixo do total (`partial-payment-amount`).
+     */
+    public payPartially(amount: Money, paymentDate: LocalDate, paymentId: TransactionId, paymentContainer: TransactionContainer): { readonly remaining: Transaction; readonly payment: Transaction } {
+        // A compra no cartão é paga pela fatura, que tem o próprio parcial (cartoes-e-faturas §3.3).
+        if (this.container.kind !== 'statement') {
+            throw new BusinessRuleViolation('partial-payment-requires-account', 'só um lançamento de conta pode ser pago em parte');
+        }
+        if (this.isPaid()) {
+            throw new BusinessRuleViolation('partial-payment-already-paid', 'o lançamento já está pago');
+        }
+        const total = this.value.isNegative() ? this.value.negate() : this.value;
+        // Arredonda antes de dividir: cada parte é gravada arredondada, e arredondar as duas em
+        // separado faria a soma passar do total original em um centavo.
+        const cents = amount.rounded();
+        // Igual ao total seria pagar tudo (o atalho de marcar pago), e deixaria um restante zerado.
+        const left = total.subtract(cents).rounded();
+        if (cents.isNegative() || cents.isZero() || left.isNegative() || left.isZero()) {
+            throw new BusinessRuleViolation('partial-payment-amount', 'o valor pago precisa ser maior que zero e menor que o do lançamento', { field: 'amount' });
+        }
+        const paid = this.value.isNegative() ? cents.negate() : cents;
+        const payment = new Transaction({
+            ...this.props(),
+            id: paymentId,
+            recurrenceId: null,
+            occurrence: null,
+            partialOfId: this.id,
+            container: paymentContainer,
+            value: paid,
+            charges: Money.zero(this.charges.currency),
+            paymentDate,
+        });
+        return { remaining: new Transaction({ ...this.props(), value: this.value.subtract(paid) }), payment };
+    }
+
+    /**
+     * Devolve a este lançamento o valor de uma parte paga que está sendo excluída.
+     * Regra de negócio (Transações, transacoes §2.4): excluir a parte paga desfaz o pagamento, e
+     * o valor volta a ser devido no lançamento de origem — o mesmo efeito de excluir o pagamento
+     * parcial de uma fatura (cartoes-e-faturas §3.3).
+     *
+     * @param payment Parte paga cujo vínculo aponta para este lançamento.
+     * @return Este lançamento com o valor da parte somado.
+     */
+    public absorbPartial(payment: Transaction): Transaction {
+        return new Transaction({ ...this.props(), value: this.value.add(payment.value) });
+    }
+
+    /**
+     * @return Os dados da transação, para as operações que derivam uma nova instância sem
+     * revalidar o conteúdo.
+     */
+    private props(): TransactionProps {
+        return {
             id: this.id,
             profileId: this.profileId,
             recurrenceId: this.recurrenceId,
             occurrence: this.occurrence,
+            partialOfId: this.partialOfId,
             type: this.type,
             container: this.container,
             subCategoryId: this.subCategoryId,
             destinationAccountId: this.destinationAccountId,
-            partnerId,
+            partnerId: this.partnerId,
             goalId: this.goalId,
             goalWithdrawal: this.goalWithdrawal,
             name: this.name,
@@ -242,7 +320,7 @@ export class Transaction implements TransactionProps {
             dueDate: this.dueDate,
             paymentDate: this.paymentDate,
             tagIds: this.tagIds,
-        });
+        };
     }
 
     /**
@@ -257,8 +335,8 @@ export class Transaction implements TransactionProps {
      * Data em que o dinheiro de fato se move: a do pagamento, ou o vencimento enquanto a
      * transação está em aberto.
      * Regra de negócio (Extrato): a transação de conta cai no extrato do mês desta data — paga,
-     * no mês do pagamento; em aberto, no do vencimento. Vale também para a conta de destino de
-     * transferências e investimentos, porque a transferência é uma linha só, com uma data só
+     * no mês do pagamento; em aberto, no do vencimento. Vale também para a conta de destino da
+     * transferência, porque a transferência é uma linha só, com uma data só
      * dos dois lados (banco-de-dados §4.6 e §4.13). Transação de cartão não usa esta data
      * para o contêiner: quem decide é a fatura escolhida (cartoes-e-faturas §2.2).
      *
@@ -305,17 +383,17 @@ export class Transaction implements TransactionProps {
         if (!props.value.currency.equals(props.charges.currency)) {
             throw new InvalidValueError('charges', 'valor e encargos precisam estar na moeda do perfil');
         }
-        // Regra de negócio (Transferência): transferência e investimento levam dinheiro a
-        // uma conta de destino, e só eles têm uma (banco-de-dados §4.13).
+        // Regra de negócio (Transferência): a transferência leva dinheiro a uma conta de
+        // destino, e só ela tem uma (banco-de-dados §4.13).
         if (movesToDestination(props.type) && props.destinationAccountId === null) {
-            throw new BusinessRuleViolation('destination-required', 'transferências e investimentos precisam de uma conta de destino');
+            throw new BusinessRuleViolation('destination-required', 'transferências precisam de uma conta de destino');
         }
         if (!movesToDestination(props.type) && props.destinationAccountId !== null) {
-            throw new BusinessRuleViolation('destination-not-allowed', 'só transferências e investimentos têm conta de destino');
+            throw new BusinessRuleViolation('destination-not-allowed', 'só transferências têm conta de destino');
         }
         // Regra de negócio (Metas): a meta é um valor que se quer guardar, e só receita e
-        // transferência levam dinheiro a ela (metas §4). Despesa é gasto e
-        // investimento já tem destino próprio; nenhum dos dois junta dinheiro para a meta.
+        // transferência levam dinheiro a ela (metas §4). Despesa é gasto e não junta
+        // dinheiro para a meta.
         if (props.goalId !== null && !feedsGoal(props.type)) {
             throw new BusinessRuleViolation('goal-requires-saving-type', 'só receitas e transferências podem ser vinculadas a uma meta', { field: 'goalId' });
         }

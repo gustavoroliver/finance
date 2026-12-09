@@ -1,4 +1,4 @@
-import { compareMovementRows, type MovementColumn, type MovementRow, type MovementSortKey } from '@finance/client';
+import { compareMovementRows, partialPaymentWording, type MovementColumn, type MovementRow, type MovementSortKey } from '@finance/client';
 import { createColumnHelper, createSortedRowModel, rowSortingFeature, tableFeatures, useTable, type SortFn, type SortingState } from '@tanstack/react-table';
 import { Link } from '@tanstack/react-router';
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
@@ -313,6 +313,14 @@ function RowContextMenu({ row, actions }: { readonly row: MovementRow; readonly 
                 {target.transaction.paid ? 'Marcar como pendente' : 'Marcar como pago'}
                 <ContextMenuShortcut>P</ContextMenuShortcut>
             </ContextMenuItem>
+            <ContextMenuItem
+                disabled={!actions.canPayPart(target)}
+                onSelect={() => {
+                    actions.payPart(target);
+                }}
+            >
+                {partialPaymentWording(target.transaction.type).action}…
+            </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem
                 variant="destructive"
@@ -521,6 +529,14 @@ function RowMenu({ row, actions }: { readonly row: MovementRow; readonly actions
                         >
                             {target.transaction.paid ? 'Marcar como pendente' : 'Marcar como pago'}
                             <DropdownMenuShortcut>P</DropdownMenuShortcut>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            disabled={!actions.canPayPart(target)}
+                            onSelect={() => {
+                                actions.payPart(target);
+                            }}
+                        >
+                            {partialPaymentWording(target.transaction.type).action}…
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem

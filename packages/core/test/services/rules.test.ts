@@ -80,12 +80,12 @@ describe('ponto de controle das regras de negócio (banco-de-dados §3.10)', () 
         const { world, profileId, accountId, base } = setup();
         const savingsId = world.account(profileId);
         const source = { kind: 'account', accountId } as const;
-        const types = ['income', 'expense', 'transference', 'investment'] as const;
+        const types = ['income', 'expense', 'transference'] as const;
         /**
          * @param type Tipo do lançamento.
          * @return A conta de destino que o tipo exige; `null` nos que não têm destino.
          */
-        const destinationOf = (type: (typeof types)[number]): string | null => (type === 'transference' || type === 'investment' ? savingsId : null);
+        const destinationOf = (type: (typeof types)[number]): string | null => (type === 'transference' ? savingsId : null);
         for (const type of types) {
             const created = await world.create(base, { source, type, destinationAccountId: destinationOf(type) });
             for (const other of types.filter((candidate) => candidate !== type)) {

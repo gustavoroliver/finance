@@ -69,6 +69,7 @@ import { CreditCardService } from '../services/creditCard/CreditCardService.ts';
 import { CascadeDeletionService } from '../services/deletion/CascadeDeletionService.ts';
 import { GoalService } from '../services/goal/GoalService.ts';
 import { BalanceIntegrityService } from '../services/integrity/BalanceIntegrityService.ts';
+import { InstallmentAdvanceService } from '../services/invoice/InstallmentAdvanceService.ts';
 import { InvoiceService } from '../services/invoice/InvoiceService.ts';
 import { NoteService } from '../services/note/NoteService.ts';
 import { OnboardingService } from '../services/onboarding/OnboardingService.ts';
@@ -220,6 +221,7 @@ export function createCore(ports: CorePorts): Core {
     const impacts = new ImpactCalculator(invoices, creditCards);
     const consolidation = new StatementConsolidationService(unitOfWork, accounts, statements, invoices, transactions, profiles);
     const invoiceService = new InvoiceService(unitOfWork, creditCards, accounts, invoices, transactions, consolidation, impacts, recalculation);
+    const installmentAdvances = new InstallmentAdvanceService(unitOfWork, creditCards, invoices, transactions, recurrenceRepository, consolidation, impacts, recalculation);
     const composer = new TransactionComposer(profiles, accounts, creditCards, transactions, references, categories, tags, goals, consolidation, invoiceService);
     const recurrenceService = new RecurrenceService(unitOfWork, ids, clock, composer, transactions, recurrenceRepository, impacts, recalculation);
     const transactionService = new TransactionService(unitOfWork, ids, composer, accounts, transactions, consolidation, recurrenceService, impacts, recalculation, clock);
@@ -248,7 +250,7 @@ export function createCore(ports: CorePorts): Core {
     const transactionController = new TransactionController(transactionService, onUnexpected);
     const recurrenceController = new RecurrenceController(recurrenceService, new SeriesPlanner(unitOfWork, transactionService, composer, transactions, recurrenceRepository), onUnexpected);
     const statementController = new StatementController(consolidation, balances, onUnexpected);
-    const invoiceController = new InvoiceController(invoiceService, onUnexpected);
+    const invoiceController = new InvoiceController(invoiceService, installmentAdvances, onUnexpected);
     const integrityController = new IntegrityController(integrity, onUnexpected);
     const profileController = new ProfileController(profileService, onboardingService, onUnexpected);
     const accountController = new AccountController(accountService, cascadeDeletion, onUnexpected);
@@ -317,6 +319,7 @@ export function createCore(ports: CorePorts): Core {
         'transactions.listByPeriod': (raw) => transactionController.listByPeriod(raw),
         'transactions.nameSuggestions': (raw) => transactionController.nameSuggestions(raw),
         'transactions.setPaid': (raw) => transactionController.setPaid(raw),
+        'transactions.payPartially': (raw) => transactionController.payPartially(raw),
         'transactions.setPartner': (raw) => transactionController.setPartner(raw),
         'recurrences.list': (raw) => recurrenceController.list(raw),
         'recurrences.occurrences': (raw) => recurrenceController.occurrences(raw),
@@ -334,6 +337,8 @@ export function createCore(ports: CorePorts): Core {
         'invoices.listByCard': (raw) => invoiceController.listByCard(raw),
         'invoices.pay': (raw) => invoiceController.pay(raw),
         'invoices.reopen': (raw) => invoiceController.reopen(raw),
+        'invoices.advanceableInstallments': (raw) => invoiceController.advanceableInstallments(raw),
+        'invoices.advanceInstallments': (raw) => invoiceController.advanceInstallments(raw),
         'integrity.verifyBalances': (raw) => integrityController.verifyBalances(raw),
         'reports.list': (raw) => reportController.list(raw),
         'reports.get': (raw) => reportController.get(raw),

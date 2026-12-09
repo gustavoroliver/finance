@@ -155,7 +155,7 @@ function createLookup(source: StatementTableSource): Lookup {
  *
  * @param transaction Transação do extrato.
  * @param lookup Índices dos cadastros.
- * @return A linha, com a conta de destino no complemento quando é transferência ou investimento.
+ * @return A linha, com a conta de destino no complemento quando é transferência.
  */
 function transactionRow(transaction: TransactionResponse, lookup: Lookup): DatedRow {
     const destination = transaction.destinationAccountId === null ? null : `→ ${lookup.accounts.get(transaction.destinationAccountId) ?? ''}`;
@@ -163,7 +163,7 @@ function transactionRow(transaction: TransactionResponse, lookup: Lookup): Dated
 }
 
 /**
- * Transferência ou investimento que chega a esta conta: o efeito é o do destino. Quando a
+ * Transferência que chega a esta conta: o efeito é o do destino. Quando a
  * origem é uma fatura, é um pagamento parcial (banco-de-dados §4.7) e o complemento nomeia a
  * fatura, com o link para ela.
  *
@@ -213,7 +213,7 @@ interface EntryPlacement {
  */
 function entryRow(transaction: TransactionResponse, placement: EntryPlacement, lookup: Lookup): DatedRow {
     const { effect } = placement;
-    const transfer = transaction.type === 'transference' || transaction.type === 'investment';
+    const transfer = transaction.type === 'transference';
     const cashDate = transaction.paymentDate ?? transaction.dueDate;
     const situation: StatementSituation = transaction.paid ? 'paid' : 'pending';
     return {

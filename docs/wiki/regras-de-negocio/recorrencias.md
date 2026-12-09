@@ -18,7 +18,7 @@ tabela `recurrences`) tem uma de duas formas (`RecurrenceTerms`):
   (`endAt`) ou sem fim.
 
 A **frequência** vale para as duas: diária, semanal, mensal ou anual. Qualquer tipo de lançamento
-pode ser recorrente, inclusive transferência e investimento.
+pode ser recorrente, inclusive a transferência.
 
 ### 1.2 Cada ocorrência é uma transação real
 
@@ -74,6 +74,10 @@ Regra de negócio (Recorrências): na série de cartão, o modelo guarda o **des
 pela data dela. Cada ocorrência cai na fatura sugerida pela **própria** data mais esse
 deslocamento. Cair numa fatura paga a reabre, como em qualquer lançamento. Trocar a fatura de uma
 compra num escopo de série leva o novo deslocamento às demais.
+
+**Adiantar parcelas** ([cartões e faturas §2.5](cartoes-e-faturas.md#25-adiantar-parcelas)) troca a
+fatura de ocorrências avulsas, como "somente esta": o deslocamento da regra não muda, e as edições
+de série que não trocam a fatura mantêm a parcela adiantada onde ela está.
 
 ## 3. Criar uma série
 

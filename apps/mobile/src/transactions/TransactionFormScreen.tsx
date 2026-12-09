@@ -69,7 +69,6 @@ const TYPES: readonly SelectOption<TransactionFormValues['type']>[] = [
     { value: 'income', label: 'Receita' },
     { value: 'expense', label: 'Despesa' },
     { value: 'transference', label: 'Transf.' },
-    { value: 'investment', label: 'Invest.' },
 ];
 
 /** Atalho "Débito / Crédito" da despesa nova (transacoes §4.2). */
@@ -174,7 +173,7 @@ export function TransactionFormScreen({ transaction }: { readonly transaction: T
  * O formulário com os cadastros carregados. Valida pelo `readTransactionForm` do `client` — o
  * mesmo do desktop, que aplica o schema da rota — e reproduz as regras de tela do desktop: o
  * atalho débito/crédito e o nome sugerido só no lançamento novo (transacoes §4.2 e §4.3), a fatura sugerida pela
- * data da compra, o destino só em transferência e investimento, a meta só onde ela é alimentada e
+ * data da compra, o destino só em transferência, a meta só onde ela é alimentada e
  * o sócio só num aporte em perfil empresarial. Criar uma série e editar uma ocorrência passam pela
  * revisão e, na edição, pela escolha do escopo, como no desktop (recorrencias §7).
  *

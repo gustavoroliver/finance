@@ -28,7 +28,7 @@ const DATE_SQL: Readonly<Record<ReportDateBasis, string>> = {
 /**
  * Origem, destino e perfil da transação. A conta vale para a transação de extrato e o cartão, para
  * a de fatura — o arco exclusivo íntegro é conferido, como no recálculo de saldos —, e o dono do
- * contêiner tem de ser o perfil. O destino (`da`) só existe na transferência e no investimento, e
+ * contêiner tem de ser o perfil. O destino (`da`) só existe na transferência, e
  * só quando a conta é do perfil. As categorias entram sempre, porque o filtro e duas dimensões as
  * usam; o nome de um cadastro excluído continua legível na linha excluída.
  */
@@ -39,7 +39,7 @@ const FROM_SQL = `
     LEFT JOIN invoices i ON i.id = t.invoice_id AND i.deleted_at IS NULL
     LEFT JOIN credit_cards c ON c.id = i.credit_card_id AND c.deleted_at IS NULL AND c.profile_id = :profileId
     LEFT JOIN accounts da ON da.id = t.destination_account_id
-        AND t.type IN (${String(TRANSACTION_TYPE_CODE.transference)}, ${String(TRANSACTION_TYPE_CODE.investment)})
+        AND t.type = ${String(TRANSACTION_TYPE_CODE.transference)}
         AND da.deleted_at IS NULL AND da.profile_id = :profileId
     LEFT JOIN transaction_sub_categories sc ON sc.id = t.sub_category_id
     LEFT JOIN transaction_categories cat ON cat.id = sc.category_id`;
@@ -58,7 +58,7 @@ const INCOMING_SQL = `(t.type = ${String(TRANSACTION_TYPE_CODE.transference)} AN
 /**
  * Efeito de um movimento no saldo (banco-de-dados §4.13, sinal de `value`): na origem a receita
  * soma e os demais tipos subtraem, e o sinal do `value` (estorno) inverte o tipo; no destino da
- * transferência ou do investimento o `value` entra. Os encargos ficam fora, como na soma de
+ * transferência o `value` entra. Os encargos ficam fora, como na soma de
  * sempre (relatorios §5).
  */
 const FLOW_AMOUNT_SQL = `(CASE WHEN fl.leg = 'destination' THEN t.value WHEN t.type = ${String(TRANSACTION_TYPE_CODE.income)} THEN t.value ELSE -t.value END)`;

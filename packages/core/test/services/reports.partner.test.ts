@@ -371,13 +371,13 @@ describe('Onde o sócio pode ser vinculado (TransactionComposer.assertPartner)',
         expect((await scene.world.ok('transactions.get', { id: transfer })).partnerId).toBe(scene.gustavo);
     });
 
-    it('Regra de negócio (Sócios): despesa, investimento e transferência interna recusam sócio novo', async () => {
+    it('Regra de negócio (Sócios): despesa e transferência interna recusam sócio novo', async () => {
         const scene = scenario();
         const savings = scene.world.account(scene.profileId, { name: 'Reserva' });
         const base = { profileId: scene.profileId, subCategoryId: scene.subCategoryId };
         const source = { kind: 'account', accountId: scene.accountId } as const;
 
-        for (const overrides of [{ type: 'expense' }, { type: 'investment', destinationAccountId: savings }, { type: 'transference', destinationAccountId: savings }] as const) {
+        for (const overrides of [{ type: 'expense' }, { type: 'transference', destinationAccountId: savings }] as const) {
             const result = await scene.world.core.call('transactions.create', { ...base, source, name: 'X', value: 10, dueDate: '2026-10-02', partnerId: scene.matheus, ...overrides });
             expect(result.ok ? null : result.error.details).toMatchObject({ rule: 'partner-requires-contribution', field: 'partnerId' });
         }

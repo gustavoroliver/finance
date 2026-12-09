@@ -64,14 +64,11 @@ describe('cadastro de metas (metas §1)', () => {
     });
 
     it('Regra de negócio (Metas): só receitas e transferências são vinculadas, também na edição', async () => {
-        const { world, checking, savingsId, base, goalId } = await setup();
+        const { world, checking, base, goalId } = await setup();
         expect(await world.failure('transactions.create', { ...base, source: checking, type: 'expense', name: 'Passagem', value: 900, dueDate: '2026-10-01', goalId })).toMatchObject({
             code: 'BUSINESS_RULE_VIOLATION',
             details: { rule: 'goal-requires-saving-type', field: 'goalId' },
         });
-        expect((await world.failure('transactions.create', { ...base, source: checking, type: 'investment', destinationAccountId: savingsId, name: 'CDB', value: 900, dueDate: '2026-10-01', goalId })).code).toBe(
-            'BUSINESS_RULE_VIOLATION',
-        );
         const income = await world.create(base, { source: checking, type: 'income', name: 'Freela', value: 300, goalId });
         expect(income.goalId).toBe(goalId);
         // Vincular a meta a uma despesa já lançada é recusado; o tipo não muda na edição, então

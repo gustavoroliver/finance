@@ -40,12 +40,12 @@ describe('Regra de negócio (Transferência entre perfis): transferência para a
         expect(world.accountRow(businessAccount).balance).toEqualMoney('700');
     });
 
-    it('investimento continua preso ao perfil', async () => {
+    it('receita com conta de destino de outro perfil continua presa ao perfil', async () => {
         const { world, personalAccount, businessAccount, base } = setup();
         const error = await world.failure('transactions.create', {
             ...base,
             source: { kind: 'account', accountId: personalAccount },
-            type: 'investment',
+            type: 'income',
             name: 'Aplicação',
             value: 100,
             dueDate: '2026-10-05',

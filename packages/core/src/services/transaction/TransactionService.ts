@@ -1,6 +1,7 @@
 import { BusinessRuleViolation, NotFoundError } from '../../domain/shared/errors.ts';
 import { TransactionId, type PartnerId, type ProfileId } from '../../domain/shared/ids.ts';
 import { LocalDate } from '../../domain/shared/LocalDate.ts';
+import { Money } from '../../domain/shared/Money.ts';
 import type { YearMonth } from '../../domain/shared/YearMonth.ts';
 import type { TransactionNameSuggestion } from '../../domain/transaction/NameSuggestion.ts';
 import { Transaction } from '../../domain/transaction/Transaction.ts';
@@ -83,6 +84,7 @@ export class TransactionService {
                 profileId: profile.id,
                 recurrenceId: null,
                 occurrence: null,
+                partialOfId: null,
             });
             this.transactions.insert(transaction);
             this.recalculation.apply(resolved.impact.merge(this.impacts.ofTransaction(transaction)));
@@ -131,7 +133,12 @@ export class TransactionService {
 
     /**
      * Soft delete da transação e recálculo. Excluir um pagamento parcial de fatura devolve o
-     * valor à conta e à fatura (banco-de-dados §4.7) — sai naturalmente do recálculo. Os
+     * valor à conta e à fatura (banco-de-dados §4.7) — sai naturalmente do recálculo.
+     * Regra de negócio (Transações, transacoes §2.4): excluir a parte paga de um lançamento
+     * devolve o valor a ele quando ele ainda está vivo, em aberto, numa conta e no mesmo perfil
+     * (`Transaction.absorbPartial`); pago, excluído, movido de perfil ou levado para um cartão, o
+     * lançamento original já não espera aquele dinheiro — a compra no cartão é cobrada pela fatura,
+     * e somar ali criaria uma dívida que nunca existiu —, e a parte só sai. Os
      * escopos de série vão para o `RecurrenceService`; "somente esta" exclui só a ocorrência, e
      * a marca d'água impede que o complemento a recrie (banco-de-dados §4.12).
      *
@@ -148,8 +155,14 @@ export class TransactionService {
         }
         this.unitOfWork.run(() => {
             const current = this.composer.requireTransaction(id);
-            const impact = this.impacts.ofTransaction(current);
+            let impact = this.impacts.ofTransaction(current);
             this.transactions.softDelete(id);
+            const original = current.partialOfId === null ? null : this.transactions.findById(current.partialOfId);
+            if (original !== null && original.container.kind === 'statement' && !original.isPaid() && original.profileId === current.profileId) {
+                const restored = original.absorbPartial(current);
+                this.transactions.update(restored);
+                impact = impact.merge(this.impacts.ofTransaction(original)).merge(this.impacts.ofTransaction(restored));
+            }
             this.recalculation.apply(impact);
         });
     }
@@ -181,6 +194,38 @@ export class TransactionService {
             this.transactions.update(revised);
             this.recalculation.apply(before.merge(this.impacts.ofTransaction(revised)));
             return this.composer.requireTransaction(id);
+        });
+    }
+
+    /**
+     * Registra o pagamento de uma parte do lançamento em aberto.
+     * Regra de negócio (Transações, transacoes §2.4): a parte paga vira um lançamento novo, já
+     * pago na data informada e no extrato do mês dela; o lançamento original fica com o restante,
+     * em aberto (`Transaction.payPartially`). Vale para receita, despesa e transferência de conta;
+     * a compra no cartão é paga pela fatura. Como "marcar como pago", age só sobre este lançamento:
+     * numa série, as outras ocorrências continuam como estavam. Recalcula o estado antigo e os dois
+     * novos, porque a parte paga pode cair em outro mês.
+     *
+     * @param id Lançamento a pagar em parte.
+     * @param amount Valor pago, positivo, na moeda do perfil.
+     * @param paymentDate Data em que o dinheiro se moveu.
+     * @return A parte paga, relida do banco.
+     * @throws {NotFoundError} Quando a transação ou a conta do extrato não existe.
+     * @throws {BusinessRuleViolation} Quando o lançamento é de cartão, já está pago ou o valor não
+     * fica abaixo do total.
+     */
+    public payPartially(id: TransactionId, amount: number, paymentDate: LocalDate): Transaction {
+        return this.unitOfWork.run(() => {
+            const current = this.composer.requireTransaction(id);
+            const before = this.impacts.ofTransaction(current);
+            const paymentId = TransactionId(this.ids.random());
+            // A compra no cartão é recusada pelo domínio antes que um extrato seja garantido à toa.
+            const container = current.container.kind === 'statement' ? this.containerOnPayment(current, paymentDate) : current.container;
+            const { remaining, payment } = current.payPartially(Money.of(amount, current.value.currency), paymentDate, paymentId, container);
+            this.transactions.update(remaining);
+            this.transactions.insert(payment);
+            this.recalculation.apply(before.merge(this.impacts.ofTransaction(remaining)).merge(this.impacts.ofTransaction(payment)));
+            return this.composer.requireTransaction(paymentId);
         });
     }
 
@@ -242,7 +287,7 @@ export class TransactionService {
     }
 
     /**
-     * Transações do perfil num mês, pelo `due_date` — a lista "Transações do mês" (transacoes §8.1) —,
+     * Transações do perfil num mês, pela data de caixa na conta e pelo vencimento no cartão — a lista "Transações do mês" (transacoes §8.1) —,
      * com as transferências recebidas de outros perfis, que o perfil vê mas não edita.
      *
      * @param profileId Perfil consultado.

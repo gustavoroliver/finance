@@ -1,7 +1,7 @@
 # Transações
 
-Regras do lançamento: os quatro tipos, o contêiner (extrato ou fatura), o sinal do valor e os
-encargos, pago e data de pagamento, os vínculos com categoria, tags, meta e sócio, as escolhas de
+Regras do lançamento: os três tipos, o contêiner (extrato ou fatura), o sinal do valor e os
+encargos, pago e data de pagamento, o pagamento parcial, os vínculos com categoria, tags, meta e sócio, as escolhas de
 origem e destino, o formulário de lançamento, mover para outro perfil, a exclusão e a lista do
 mês. A repetição (parcelado e fixo) está em [recorrências](recorrencias.md).
 
@@ -18,7 +18,13 @@ Toda movimentação de dinheiro é uma transação
 | Receita | `income` | soma | não tem |
 | Despesa | `expense` | subtrai | não tem |
 | Transferência | `transference` | subtrai | obrigatória; pode ser de outro perfil |
-| Investimento | `investment` | subtrai | obrigatória; do mesmo perfil |
+
+Regra de negócio (Transações): **não há tipo "investimento"**. Guardar dinheiro numa conta de
+investimentos é uma transferência para ela. O tipo existia, mas só repetia a transferência com
+menos possibilidades (não cruzava perfis nem alimentava metas); a migration `0010` converteu os
+lançamentos, os modelos de recorrência e os filtros de relatório salvos para transferência. A
+**conta** de investimentos continua existindo ([contas §1](contas.md#1-conta)). Ver
+[decisões](../decisoes.md) ([ADR 92](../decisoes.md#adr-92)).
 
 Regra de negócio (Transações): toda transação pertence a **exatamente um contêiner mensal** —
 o **extrato** de uma conta ou a **fatura** de um cartão. O banco aceita as duas chaves nulas ou
@@ -70,8 +76,8 @@ seletor de tipo fica travado na edição. Ver [decisões](../decisoes.md) ([ADR 
 Conferidos no domínio (`Transaction.validated`):
 
 1. nome aparado, de 1 a 100 caracteres; descrição aparada, vazia vira nula;
-2. transferência e investimento exigem conta de destino (`destination-required`); os outros tipos
-   não aceitam (`destination-not-allowed`);
+2. a transferência exige conta de destino (`destination-required`); os outros tipos não aceitam
+   (`destination-not-allowed`);
 3. o destino é diferente da conta de origem (`destination-equals-origin`);
 4. só receita e transferência se vinculam a uma meta (`goal-requires-saving-type`), e só a
    transferência **retira** dela (`goal-withdrawal-requires-transfer`) — ver [metas](metas.md);
@@ -121,6 +127,44 @@ Quem pode marcar pago (`movementPermissions` do `client`):
 
 Testes: "marcar como pago" em [`accounts.test.ts`](../../../packages/core/test/services/accounts.test.ts),
 [`movementList.test.ts`](../../../packages/client/test/movementList.test.ts).
+
+### 2.4 Pagamento parcial
+
+Regra de negócio (Transações): uma receita, despesa ou transferência **em aberto numa conta** pode
+ser paga (ou recebida) **em parte** (`transactions.payPartially`, `Transaction.payPartially`).
+Registrar o parcial **divide o lançamento**:
+
+1. a **parte paga** vira um lançamento novo, **já pago** na data informada, com o mesmo tipo,
+   nome, descrição, subcategoria, tags, destino, meta, sócio e vencimento; ela cai no extrato do mês
+   da data do pagamento ([§2.2](#22-a-data-de-caixa-decide-o-extrato)) e guarda o vínculo com o
+   original (`partial_of_id`);
+2. o **original** fica com o **restante**, ainda em aberto, e com os **encargos** inteiros;
+3. o valor pago é maior que zero e **menor** que o do lançamento (`partial-payment-amount`); pagar
+   tudo é "Marcar como pago" ([§2.3](#23-marcar-como-pago)). Numa devolução (valor negativo), o
+   sinal do lançamento vale para as duas partes;
+4. só lançamento de conta (`partial-payment-requires-account`): a compra no cartão é paga pela
+   fatura, que tem o próprio parcial ([cartões e faturas §3.3](cartoes-e-faturas.md#33-pagamento-parcial));
+   lançamento já pago é recusado (`partial-payment-already-paid`);
+5. numa **ocorrência de série**, a parte paga fica **fora da série** e o número da ocorrência
+   continua no original. Uma edição de série que mude o valor regrava o do restante, como em
+   qualquer ocorrência ([recorrências §5.2](recorrencias.md#52-só-o-que-mudou-vai-para-as-outras));
+6. **excluir a parte paga** devolve o valor ao original quando ele ainda está vivo, em aberto, numa
+   conta e no mesmo perfil (`Transaction.absorbPartial`); pago, excluído, movido de perfil ou levado
+   para um cartão, o original não espera mais aquele dinheiro, e a parte só sai. Excluir o original
+   não mexe nas partes pagas: o dinheiro delas já se moveu.
+
+Na lista de Transações, a parte paga entra no mês do pagamento e o restante, no do vencimento
+([§8.1](#81-quais-transações-entram)). Na lista, a parte paga leva a etiqueta **"Parcial"** na
+coluna de recorrência (`formatRecurrenceTag`), para não parecer um lançamento repetido.
+
+Na tela: "Pagar uma parte…" ("Receber uma parte…" na receita) no menu da linha e no menu de
+contexto do desktop (`PartialPaymentDialog`), e um botão no detalhe do lançamento no celular
+(`PartialPaymentSheet`), onde vale (`canPayPartially`). O formulário é o mesmo nos dois
+(`readTransactionPartialPaymentForm`). Ver [decisões](../decisoes.md) ([ADR 93](../decisoes.md#adr-93)).
+
+Testes: [`partialPayments.test.ts`](../../../packages/core/test/services/partialPayments.test.ts),
+[`partialPaymentsMigration.test.ts`](../../../packages/core/test/infrastructure/partialPaymentsMigration.test.ts),
+[`transactionPartialPayment.test.ts`](../../../packages/client/test/transactionPartialPayment.test.ts).
 
 ## 3. Vínculos
 
@@ -183,7 +227,7 @@ Desktop (`TransactionForm`, num diálogo) e celular (`TransactionFormScreen`, ro
 validado pelos schemas das rotas `transactions.create`/`update`; a recusa do núcleo que aponta um
 campo aparece abaixo dele (`coreErrorField`). Campos: tipo, valor (com "±"), nome, descrição, data
 (vencimento), pago e data de pagamento (só em conta), encargos, conta **ou** cartão, fatura (no
-cartão), conta de destino (transferência e investimento), subcategoria com busca, tags, meta, sócio
+cartão), conta de destino (transferência), subcategoria com busca, tags, meta, sócio
 (perfil empresarial), perfil ([§6](#6-mover-para-outro-perfil)) e "Repetir"
 ([recorrências §3](recorrencias.md#3-criar-uma-série)).
 
@@ -241,6 +285,8 @@ confirmação diz **de onde o valor sai e quais saldos mudam**, e não um aviso 
 
 - de um extrato, recalcula a conta dali em diante; numa transferência, as duas contas;
 - excluir o **pagamento parcial** devolve o valor à fatura e à conta que pagou;
+- excluir a **parte paga** de um lançamento devolve o valor ao original, se ele ainda estiver
+  pendente numa conta ([§2.4](#24-pagamento-parcial));
 - numa ocorrência de série, a exclusão pergunta o escopo
   ([recorrências §6](recorrencias.md#6-excluir-com-escopo)); "somente esta" exclui só a ocorrência,
   e a marca d'água impede que o complemento a recrie.
@@ -251,15 +297,20 @@ A confirmação abre pelo botão do formulário, pela tecla `Del` e pelo menu de
 
 ### 8.1 Quais transações entram
 
-`transactions.listByPeriod` devolve as transações vivas do perfil com **vencimento** no mês, mais
-as transferências recebidas de outros perfis (só leitura). Os filtros (conta ou cartão, categoria,
-subcategoria, tag, situação, busca sem diferenciar acento) rodam no `client`
+Regra de negócio (Transações): `transactions.listByPeriod` devolve as transações vivas do perfil
+cuja **data de caixa** cai no mês ([§2.2](#22-a-data-de-caixa-decide-o-extrato)) — paga, a data do
+pagamento; em aberto, o vencimento —, mais as transferências recebidas de outros perfis (só
+leitura). A conta com vencimento em dezembro paga em novembro aparece em novembro, o mês em que o
+valor conta, igual ao extrato. A data da linha, a ordem e o dia em que ela cai (lista do celular,
+calendário) seguem a mesma data. A compra no cartão continua pelo **vencimento** (data da compra):
+o mês dela é decidido pela fatura ([ADR 94](../decisoes.md#adr-94)). Os filtros (conta ou cartão, categoria,
+subcategoria, tag, situação, recorrência — avulsa, parcelada ou fixa —, busca sem diferenciar acento) rodam no `client`
 (`buildTransactionTable`), e ficam na URL no desktop.
 
 ### 8.2 Resultado do mês
 
 Regra de negócio (Transações): o "resultado" da lista é o efeito no saldo das entradas e saídas
-visíveis; transferências e investimentos **dentro do perfil** ficam de fora — só movem dinheiro
+visíveis; transferências **dentro do perfil** ficam de fora — só movem dinheiro
 entre contas do perfil, e somá-los mostraria uma saída que não é gasto. A transferência **entre
 perfis** entra. Na lista agrupada, o pagamento parcial conta pelo efeito na conta pagadora
 ([cartões e faturas §5](cartoes-e-faturas.md#5-compras-agrupadas-na-linha-da-fatura)). No celular,
@@ -290,9 +341,5 @@ Testes: [`movementList.test.ts`](../../../packages/client/test/movementList.test
 
 ## 9. Limitações conhecidas
 
-- **Data da lista × data do extrato:** a lista de Transações filtra lançamentos de conta pelo
-  **vencimento**, enquanto o extrato e a linha da fatura usam a data de caixa. A despesa que vence
-  em 28/10 e é paga em 02/11 aparece em outubro em Transações e em novembro no extrato. Está em
-  aberto qual das duas a lista deve seguir.
 - **Anexos:** a tabela `attachments` existe no schema (e o soft delete de uma transação a
   acompanha), mas não há rota nem tela para anexar arquivos.

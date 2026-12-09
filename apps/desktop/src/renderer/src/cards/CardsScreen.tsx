@@ -38,7 +38,7 @@ import { MovementGrid } from '@/transactions/MovementGrid';
 import { useTransactionActions } from '@/transactions/useTransactionActions';
 import { CreditCardDialog, useToggleCreditCard, useToggleDefaultCreditCard } from './CreditCardDialog.tsx';
 import { creditCardListView, openCreditCard, openInvoicePeriod, parseCardsSearch, shouldDropInvoice, type CardsLocation } from './cardsSearch.ts';
-import { PartialPaymentDialog, PayInvoiceDialog, ReopenInvoiceDialog, type InvoiceActionTarget } from './InvoiceDialogs.tsx';
+import { AdvanceInstallmentsDialog, PartialPaymentDialog, PayInvoiceDialog, ReopenInvoiceDialog, type InstallmentAdvanceTarget, type InvoiceActionTarget } from './InvoiceDialogs.tsx';
 
 /** Diálogo aberto na tela: cadastro do cartão ou ação sobre a fatura. */
 /**
@@ -53,7 +53,8 @@ type CardsDialogState =
     | { readonly mode: 'delete'; readonly creditCard: CreditCardInPeriodResponse }
     | { readonly mode: 'pay'; readonly target: InvoiceActionTarget }
     | { readonly mode: 'partial'; readonly target: InvoiceActionTarget }
-    | { readonly mode: 'reopen'; readonly target: InvoiceActionTarget };
+    | { readonly mode: 'reopen'; readonly target: InvoiceActionTarget }
+    | { readonly mode: 'advance'; readonly target: InstallmentAdvanceTarget };
 
 /** Ação sobre a fatura que a tela abre num diálogo. */
 type InvoiceAction = 'pay' | 'partial' | 'reopen';
@@ -61,7 +62,7 @@ type InvoiceAction = 'pay' | 'partial' | 'reopen';
 /**
  * Cartões (cartoes-e-faturas §7): à esquerda a lista com a fatura
  * do mês de cada cartão e os totais, à direita o detalhe da fatura aberta — números, lançamentos
- * e próximas faturas — com pagar, pagamento parcial e reabrir. O cartão e a fatura abertos ficam
+ * e próximas faturas — com pagar, pagamento parcial, adiantar parcelas e reabrir. O cartão e a fatura abertos ficam
  * na URL (`card`, `invoice`), como a conta aberta em Contas, e a lista mostra os ativos ou os
  * desativados (`view`, cartoes-e-faturas §7).
  *
@@ -131,6 +132,9 @@ export function CardsScreen(): ReactNode {
                                         onAction={(mode, target) => {
                                             setDialog({ mode, target });
                                         }}
+                                        onAdvance={(target) => {
+                                            setDialog({ mode: 'advance', target });
+                                        }}
                                     />
                                 )}
                             </DetailPane>
@@ -165,6 +169,7 @@ export function CardsScreen(): ReactNode {
             {dialog?.mode === 'pay' && <PayInvoiceDialog target={dialog.target} onClose={close} />}
             {dialog?.mode === 'partial' && <PartialPaymentDialog target={dialog.target} accounts={accountList} onClose={close} />}
             {dialog?.mode === 'reopen' && <ReopenInvoiceDialog target={dialog.target} onClose={close} />}
+            {dialog?.mode === 'advance' && <AdvanceInstallmentsDialog target={dialog.target} onClose={close} />}
         </PaneLayout>
     );
 }
@@ -321,6 +326,7 @@ function CardLink({ creditCard, current }: { readonly creditCard: CreditCardInPe
  * @param props.onToggle Desativa ou reativa o cartão.
  * @param props.onDelete Abre o alerta de exclusão.
  * @param props.onAction Abre pagar, pagamento parcial ou reabrir para a fatura.
+ * @param props.onAdvance Abre "Adiantar parcelas" para a fatura mostrada.
  * @return O detalhe da fatura.
  */
 function CardInvoice({
@@ -332,6 +338,7 @@ function CardInvoice({
     onToggle,
     onDelete,
     onAction,
+    onAdvance,
 }: {
     readonly creditCard: CreditCardInPeriodResponse;
     readonly accounts: readonly AccountInPeriodResponse[];
@@ -341,6 +348,7 @@ function CardInvoice({
     readonly onToggle: () => void;
     readonly onDelete: () => void;
     readonly onAction: (action: InvoiceAction, target: InvoiceActionTarget) => void;
+    readonly onAdvance: (target: InstallmentAdvanceTarget) => void;
 }): ReactNode {
     const { profile } = useActiveProfile();
     const toggleDefault = useToggleDefaultCreditCard();
@@ -352,6 +360,8 @@ function CardInvoice({
         cycle === undefined || invoice === null
             ? null
             : { creditCardId: creditCard.id, creditCardName: creditCard.name, payingAccountId: creditCard.accountId, payingAccountName, invoice, dueDate: cycle.dueDate };
+    // Adiantar não depende de a fatura existir: as parcelas podem ser as primeiras a cair nela.
+    const advanceTarget: InstallmentAdvanceTarget | null = cycle === undefined ? null : { creditCardId: creditCard.id, creditCardName: creditCard.name, period: cycle.period };
 
     return (
         <>
@@ -366,7 +376,7 @@ function CardInvoice({
                     </h2>
                 </div>
                 <div className="flex gap-2">
-                    <InvoiceActions target={target} onAction={onAction} />
+                    <InvoiceActions target={target} advanceTarget={advanceTarget} onAction={onAction} onAdvance={onAdvance} />
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="outline" size="icon-lg" aria-label="Mais ações">
@@ -422,13 +432,26 @@ function CardInvoice({
  * Regra de negócio (Fatura, banco-de-dados §4.7): em aberto, paga-se inteira ou em parte;
  * paga, só se reabre — pagar de novo exige reabrir antes. Sem fatura no mês (nada caiu nela),
  * não há o que pagar. O pagamento parcial precisa de valor a pagar: numa fatura zerada ou
- * credora ele só criaria crédito.
+ * credora ele só criaria crédito. Adiantar parcelas (cartoes-e-faturas §2.5) vale para a fatura
+ * em aberto, mesmo sem lançamentos: a paga recusaria, porque receber parcelas a reabriria.
  *
  * @param props.target Fatura aberta; `null` enquanto carrega ou quando o mês não tem fatura.
+ * @param props.advanceTarget Competência mostrada, para adiantar parcelas; `null` enquanto carrega.
  * @param props.onAction Abre o diálogo da ação.
+ * @param props.onAdvance Abre "Adiantar parcelas".
  * @return Os botões.
  */
-function InvoiceActions({ target, onAction }: { readonly target: InvoiceActionTarget | null; readonly onAction: (action: InvoiceAction, target: InvoiceActionTarget) => void }): ReactNode {
+function InvoiceActions({
+    target,
+    advanceTarget,
+    onAction,
+    onAdvance,
+}: {
+    readonly target: InvoiceActionTarget | null;
+    readonly advanceTarget: InstallmentAdvanceTarget | null;
+    readonly onAction: (action: InvoiceAction, target: InvoiceActionTarget) => void;
+    readonly onAdvance: (target: InstallmentAdvanceTarget) => void;
+}): ReactNode {
     if (target?.invoice.status === 'paid') {
         return (
             <Button
@@ -473,6 +496,20 @@ function InvoiceActions({ target, onAction }: { readonly target: InvoiceActionTa
                 }}
             >
                 Pagamento parcial
+            </Button>
+            <Button
+                variant="outline"
+                size="lg"
+                className="px-3.5 font-normal"
+                disabled={advanceTarget === null}
+                title="Trazer parcelas de compras parceladas das próximas faturas para esta."
+                onClick={() => {
+                    if (advanceTarget !== null) {
+                        onAdvance(advanceTarget);
+                    }
+                }}
+            >
+                Adiantar parcelas
             </Button>
         </>
     );

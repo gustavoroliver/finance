@@ -140,7 +140,7 @@ describe('série fixa e complemento (banco-de-dados §4.12)', () => {
         const { world, profileId, accountId, base } = setup();
         const savings = world.account(profileId, { name: 'Tesouro' });
         const first = await world.create(base, {
-            type: 'investment', source: { kind: 'account', accountId }, destinationAccountId: savings, name: 'Aporte', value: 500, dueDate: '2026-10-10',
+            type: 'transference', source: { kind: 'account', accountId }, destinationAccountId: savings, name: 'Aporte', value: 500, dueDate: '2026-10-10',
             repeat: { kind: 'fixed', frequency: 'monthly', endAt: null },
         });
         await world.ok('accounts.disable', { id: accountId });
@@ -148,7 +148,7 @@ describe('série fixa e complemento (banco-de-dados §4.12)', () => {
         world.clock.set('2026-11-12');
         expect(await world.ok('recurrences.topUp', {})).toEqual({ emitted: 2, failures: [] });
         const last = (await series(world, first)).at(-1);
-        expect(last).toMatchObject({ dueDate: '2027-11-10', destinationAccountId: savings, type: 'investment' });
+        expect(last).toMatchObject({ dueDate: '2027-11-10', destinationAccountId: savings, type: 'transference' });
         expect(await drifts(world)).toEqual([]);
     });
 });

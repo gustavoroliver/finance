@@ -42,7 +42,7 @@ Regra de negócio (Saldos): todo saldo de conta e de extrato tem **dois** valore
 
 Os dois seguem a mesma cadeia e a mesma rotina; existem como par (`BalancePair`) para que nenhum
 código consiga atualizar um e esquecer o outro. O movimento de um mês (`MonthlyMovement`) junta as
-transações do extrato, as transferências e investimentos que chegam à conta no mês da data de
+transações do extrato, as transferências que chegam à conta no mês da data de
 caixa, as faturas pagas vinculadas ao extrato e — só no previsto — as faturas em aberto no mês do
 vencimento. O SQL só soma `value` e `charges` por mês, tipo e pago; quem decide direção, encargos e
 o que é consolidado é o domínio.
@@ -108,7 +108,7 @@ Por que a variação: ver [decisões](../decisoes.md), [ADR 87](../decisoes.md#a
 - **Gasto** é a **despesa**, da conta e do cartão, pelo `value` como gravado, **sem os encargos** —
   como na soma dos relatórios. O estorno (negativo) abate o mês dele
   (`SqliteOverviewRepository.expensesByMonth`).
-- **Entrada** é a **receita** do perfil e a **transferência ou investimento que chega de outro
+- **Entrada** é a **receita** do perfil e a **transferência que chega de outro
   perfil**, pelo valor que chega (os encargos são da origem). A transferência entre contas do próprio
   perfil não é entrada: o dinheiro já era do perfil, e contá-la inflaria as entradas a cada
   movimentação entre contas. A de fora conta no mês do extrato de origem, que é o da mesma data de
@@ -168,7 +168,7 @@ Cada item tem um sentido (`PendingDirection`), que decide em qual total entra:
 - `in` — a receber (receita; transferência que chega de outro perfil; estorno em aberto, cujo efeito
   é positivo);
 - `out` — a pagar (despesa, transferência para outro perfil, fatura);
-- `transfer` — transferência ou investimento entre contas do próprio perfil, que não muda o
+- `transfer` — transferência entre contas do próprio perfil, que não muda o
   patrimônio e por isso não entra em "a pagar" nem em "a receber".
 
 O valor é o efeito na origem — a receita sem os encargos, a despesa e a transferência com eles —, e
@@ -186,6 +186,8 @@ o sinal do efeito decide o sentido. A tela mostra o sinal ou o ⇄ no texto, e n
   origem, dono da linha.
 - A **fatura** não se paga daqui: o pagamento pede conta, valor e data, e a linha leva à fatura na
   tela Cartões.
+- O painel e o "Marcar como pago" são do desktop; o celular mostra só o selo, que leva a
+  Transações filtrada por "Pendente" (§6).
 
 ## 5. Próximas faturas
 
@@ -207,10 +209,11 @@ está no selo de atrasados. Faturas do mesmo dia seguem o nome do cartão por `c
   total (as de fora num grupo à parte, só com o consolidado; desativadas com etiqueta), cartões com
   a fatura do mês e a próxima, metas com "Prazo vencido" e o ritmo necessário (ver
   [Metas](metas.md)), anotações e o selo de atrasados.
-- **Celular** ([`HomeScreen.tsx`](../../../apps/mobile/src/screens/HomeScreen.tsx)): os atrasados no
-  topo (com marcar e desfazer), o saldo consolidado com o previsto, as contas — as de fora do total no
-  grupo "Fora do saldo total" — e a fatura do mês de cada cartão. Usa os mesmos view-models
-  (`pendingPanel`, `overviewAccounts`, `overviewCardRows`) e o mesmo total da tela Contas, para os
+- **Celular** ([`HomeScreen.tsx`](../../../apps/mobile/src/screens/HomeScreen.tsx)): só o selo de
+  atrasados no topo (`pendingBadge`), sem a lista; o toque abre Transações filtrada pela situação
+  "Pendente", onde cada um se marca como pago. Depois vêm o saldo consolidado com o previsto, as
+  contas — as de fora do total no grupo "Fora do saldo total" — e a fatura do mês de cada cartão. Usa os mesmos view-models
+  (`pendingBadge`, `overviewAccounts`, `overviewCardRows`) e o mesmo total da tela Contas, para os
   apps nunca discordarem. Não tem o gráfico de gastos nem as maiores categorias.
 
 As rotas `overview.*` são invalidadas por toda escrita que mexe em dinheiro e pelos nomes de
@@ -229,6 +232,8 @@ categoria ([`invalidation.ts`](../../../packages/client/src/queries/invalidation
 
 - O Início do celular não tem os indicadores de gastos, entradas, patrimônio, nem metas e anotações
   da Visão geral do desktop.
+- O selo do celular conta atrasados de qualquer mês, mas Transações lista só o mês de referência: os
+  pendentes de meses anteriores aparecem ao voltar a barra de meses.
 - Os gastos da Visão geral põem a compra no cartão no mês do vencimento da fatura, enquanto o
   relatório por sócio e a projeção a põem no mês em que a fatura foi paga; uma fatura paga com atraso
   aparece em meses diferentes nos dois lugares ([ADR 87](../decisoes.md#adr-87)).

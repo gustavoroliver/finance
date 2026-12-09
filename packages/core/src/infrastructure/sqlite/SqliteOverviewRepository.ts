@@ -46,8 +46,8 @@ const OVERVIEW_FLOWS_CTE = `
  */
 const FLOW_TYPES = { income: TRANSACTION_TYPE_CODE.income, expense: TRANSACTION_TYPE_CODE.expense } as const;
 
-/** Os tipos que movem dinheiro entre contas: a transferência e o investimento. */
-const MOVE_TYPES = { transference: TRANSACTION_TYPE_CODE.transference, investment: TRANSACTION_TYPE_CODE.investment } as const;
+/** O tipo que move dinheiro entre contas: a transferência. */
+const MOVE_TYPES = { transference: TRANSACTION_TYPE_CODE.transference } as const;
 
 /** Lançamento ainda não pago, a mesma condição de `cashDateSql`: pago exige a data do pagamento. */
 const UNPAID_SQL = 'NOT (t.paid = 1 AND t.payment_date IS NOT NULL)';
@@ -108,7 +108,7 @@ export class SqliteOverviewRepository implements OverviewRepository {
                 JOIN bank_statements bs ON bs.id = t.bank_statement_id AND bs.deleted_at IS NULL
                 JOIN accounts oa ON oa.id = bs.account_id AND oa.deleted_at IS NULL
                 JOIN accounts da ON da.id = t.destination_account_id AND da.deleted_at IS NULL
-                WHERE t.deleted_at IS NULL AND t.invoice_id IS NULL AND t.type IN (:transference, :investment)
+                WHERE t.deleted_at IS NULL AND t.invoice_id IS NULL AND t.type = :transference
                     AND da.profile_id = :profileId AND oa.profile_id <> :profileId
                     AND bs.year * 100 + bs.month = :period
             )`,
@@ -177,7 +177,7 @@ export class SqliteOverviewRepository implements OverviewRepository {
                 const charges = reader.number('charges');
                 const destination = reader.nullableText('destination_name');
                 const account = reader.text('account_name');
-                const moves = type === TRANSACTION_TYPE_CODE.transference || type === TRANSACTION_TYPE_CODE.investment;
+                const moves = type === TRANSACTION_TYPE_CODE.transference;
                 const effect = type === TRANSACTION_TYPE_CODE.income ? value - charges : -(value + charges);
                 const direction: PendingDirection = moves && row['internal'] === 1 ? 'transfer' : effect < 0 ? 'out' : 'in';
                 return {
@@ -198,7 +198,7 @@ export class SqliteOverviewRepository implements OverviewRepository {
                 JOIN bank_statements bs ON bs.id = t.bank_statement_id AND bs.deleted_at IS NULL
                 JOIN accounts oa ON oa.id = bs.account_id AND oa.deleted_at IS NULL
                 JOIN accounts da ON da.id = t.destination_account_id AND da.deleted_at IS NULL
-                WHERE t.deleted_at IS NULL AND t.invoice_id IS NULL AND t.type IN (:transference, :investment)
+                WHERE t.deleted_at IS NULL AND t.invoice_id IS NULL AND t.type = :transference
                     AND da.profile_id = :profileId AND oa.profile_id <> :profileId
                     AND ${UNPAID_SQL} AND t.due_date <= :until`,
                 { ...MOVE_TYPES, profileId, until: until.toString() },

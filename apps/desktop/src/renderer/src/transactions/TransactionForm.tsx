@@ -877,20 +877,19 @@ function missingDefaultHint(method: PaymentMethod): string {
 
 
 /**
- * Rótulo curto de cada tipo no seletor ("Transf.", "Invest."), o mesmo do celular:
- * os quatro nomes inteiros não cabem lado a lado na largura do diálogo. O nome inteiro continua no
+ * Rótulo curto de cada tipo no seletor ("Transf."), o mesmo do celular:
+ * os três nomes inteiros não cabem lado a lado na largura do diálogo. O nome inteiro continua no
  * nome acessível do botão.
  */
 const SHORT_TYPE_LABELS: Readonly<Record<TransactionResponse['type'], string>> = {
     expense: 'Despesa',
     income: 'Receita',
     transference: 'Transf.',
-    investment: 'Invest.',
 };
 
 /**
  * Tipo do lançamento como botões de opção, como o seletor do celular: os
- * quatro tipos à vista, sem abrir lista. Na edição o seletor continua visível, para mostrar o
+ * três tipos à vista, sem abrir lista. Na edição o seletor continua visível, para mostrar o
  * tipo, mas os outros tipos ficam desabilitados.
  * Regra de negócio (Transação, transacoes §1.5): o tipo é fixo desde a criação; o núcleo
  * recusa a troca, e travar aqui evita que o usuário preencha o formulário só para ver o erro.
@@ -907,7 +906,7 @@ function TypeSelector({ value, onChange, locked }: { readonly value: Transaction
             aria-label="Tipo"
             aria-disabled={locked}
             title={locked ? 'O tipo não muda depois que o lançamento é criado.' : undefined}
-            className="grid grid-cols-4 gap-0.5 rounded-8 bg-surface2 p-0.5 ring-1 ring-line"
+            className="grid grid-cols-3 gap-0.5 rounded-8 bg-surface2 p-0.5 ring-1 ring-line"
         >
             {TRANSACTION_TYPE_ORDER.map((type) => (
                 <button

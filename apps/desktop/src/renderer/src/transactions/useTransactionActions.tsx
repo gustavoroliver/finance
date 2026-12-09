@@ -1,4 +1,4 @@
-import { otherProfileAccountLabel, useAccounts, useCoreMutation, useCreditCards, useRecurrences, useTransferTargets, type MovementTarget } from '@finance/client';
+import { canPayPartially, otherProfileAccountLabel, useAccounts, useCoreMutation, useCreditCards, useRecurrences, useTransferTargets, type MovementTarget } from '@finance/client';
 import type { TransactionResponse } from '@finance/core';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useActiveProfile } from '@/shell/activeProfile';
 import { useReferenceMonth } from '@/shell/useReferenceMonth';
 import { DeleteTransactionDialog } from './DeleteTransactionDialog.tsx';
+import { PartialPaymentDialog } from './PartialPaymentDialog.tsx';
 import { TransactionDialog } from './TransactionDialog.tsx';
 
 /** O diálogo de lançamento aberto: um novo, com a origem sugerida, ou a edição de um existente. */
@@ -21,6 +22,10 @@ export interface TransactionActions {
     readonly open: (target: MovementTarget) => void;
     /** Clique na situação e `P`: marca ou desmarca o pagamento com a data de hoje. */
     readonly togglePaid: (target: MovementTarget, name: string) => void;
+    /** Se "Pagar/Receber uma parte…" vale para a linha: lançamento em aberto de uma conta deste perfil. */
+    readonly canPayPart: (target: MovementTarget) => boolean;
+    /** "Pagar/Receber uma parte…": abre o pagamento parcial do lançamento. */
+    readonly payPart: (target: MovementTarget) => void;
     /** `Del` e "Excluir…": abre a confirmação de excluir. */
     readonly remove: (target: MovementTarget) => void;
     /** Os diálogos de lançamento e de exclusão, para a tela desenhar. */
@@ -48,6 +53,7 @@ export function useTransactionActions(options: { readonly onSaved?: (saved: Tran
     const setPaid = useCoreMutation('transactions.setPaid');
     const [editor, setEditor] = useState<EditorState | null>(null);
     const [deleting, setDeleting] = useState<TransactionResponse | null>(null);
+    const [payingPart, setPayingPart] = useState<TransactionResponse | null>(null);
     // Nomes das contas do outro perfil para o alerta de exclusão de uma transferência que sai daqui.
     const namedAccounts = useMemo(
         () => [...(accounts.data?.accounts ?? []), ...(otherProfileAccounts.data ?? []).map((account) => ({ id: account.id, name: otherProfileAccountLabel(account) }))],
@@ -119,6 +125,25 @@ export function useTransactionActions(options: { readonly onSaved?: (saved: Tran
     };
 
     /**
+     * Regra de negócio (Transações, transacoes §2.4): só o lançamento em aberto de uma conta do
+     * perfil aberto é pago em parte; a compra no cartão é paga pela fatura.
+     *
+     * @param target Linha da listagem.
+     * @return `true` quando a linha aceita o pagamento parcial.
+     */
+    const canPayPart = (target: MovementTarget): boolean => target.kind === 'transaction' && canPayPartially(target.transaction, profile.id);
+
+    /**
+     * @param target Linha selecionada; nas que não aceitam o parcial, nada acontece, como o item
+     * desabilitado do menu.
+     */
+    const payPart = (target: MovementTarget): void => {
+        if (target.kind === 'transaction' && canPayPart(target)) {
+            setPayingPart(target.transaction);
+        }
+    };
+
+    /**
      * @param target Linha a excluir; a fatura não se exclui, e a tela diz onde estão as compras.
      */
     const remove = (target: MovementTarget): void => {
@@ -159,6 +184,14 @@ export function useTransactionActions(options: { readonly onSaved?: (saved: Tran
                     }}
                 />
             )}
+            {payingPart !== null && (
+                <PartialPaymentDialog
+                    transaction={payingPart}
+                    onClose={() => {
+                        setPayingPart(null);
+                    }}
+                />
+            )}
             {deleting !== null && (
                 <DeleteTransactionDialog
                     transaction={deleting}
@@ -181,6 +214,8 @@ export function useTransactionActions(options: { readonly onSaved?: (saved: Tran
         openNew,
         open,
         togglePaid,
+        canPayPart,
+        payPart,
         remove,
         dialogs,
     };

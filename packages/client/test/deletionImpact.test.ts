@@ -44,7 +44,7 @@ describe('alerta de exclusão em cadeia (contas §5)', () => {
                 '2 cartões pagos por ela',
                 '4 faturas desses cartões',
                 '12 lançamentos nas faturas',
-                '2 transferências e investimentos recebidos de outras contas',
+                '2 transferências recebidas de outras contas',
                 '2 repetições, que param de gerar lançamentos',
             ],
             affectedAccounts: ['Tesouro'],
@@ -58,7 +58,7 @@ describe('alerta de exclusão em cadeia (contas §5)', () => {
             '1 cartão pago por ela',
             '1 fatura desse cartão',
             '1 lançamento nas faturas',
-            '1 transferência ou investimento recebido de outra conta',
+            '1 transferência recebida de outra conta',
         ]);
     });
 

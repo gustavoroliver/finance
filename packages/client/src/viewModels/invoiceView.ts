@@ -207,7 +207,7 @@ export function buildInvoiceTable(source: InvoiceTableSource): InvoiceTable {
         .map((transaction): InvoiceLine => {
             const amount = negate(transaction.originEffect);
             const kind: InvoiceLineKind =
-                transaction.type === 'transference' || transaction.type === 'investment' ? 'payment' : transaction.type === 'expense' && transaction.value.amount < 0 ? 'refund' : 'purchase';
+                transaction.type === 'transference' ? 'payment' : transaction.type === 'expense' && transaction.value.amount < 0 ? 'refund' : 'purchase';
             const from = transaction.destinationAccountId === null ? undefined : accounts.get(transaction.destinationAccountId);
             return {
                 key: transaction.id,

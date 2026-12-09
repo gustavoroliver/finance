@@ -136,7 +136,7 @@ erDiagram
 1. **Perfil** (`Profile`) é a raiz de tudo: um conjunto separado de finanças, pessoal ou empresarial, com moeda própria. Contas, cartões, categorias, tags, sócios, metas, recorrências, anotações e relatórios salvos pertencem a um perfil. Ver [perfis](../regras-de-negocio/perfis.md).
 2. **Conta** (`Account`) tem um **extrato** mensal (`BankStatement`) por mês com movimento; o saldo é sempre recalculado a partir das transações, nunca digitado. Ver [contas](../regras-de-negocio/contas.md).
 3. **Cartão de crédito** (`CreditCard`) é vinculado à conta que paga a fatura; cada ciclo é uma **fatura** (`Invoice`) que, ao ser paga, entra no extrato do mês do pagamento. Ver [cartões e faturas](../regras-de-negocio/cartoes-e-faturas.md).
-4. **Transação** (`Transaction`) — receita, despesa, transferência ou investimento — pertence a exatamente um contêiner mensal: o extrato de uma conta ou a fatura de um cartão. Transferências e investimentos têm conta de destino. Ver [transações](../regras-de-negocio/transacoes.md).
+4. **Transação** (`Transaction`) — receita, despesa ou transferência — pertence a exatamente um contêiner mensal: o extrato de uma conta ou a fatura de um cartão. A transferência tem conta de destino. Ver [transações](../regras-de-negocio/transacoes.md).
 5. **Categoria** e **subcategoria** classificam transações; **tags** as marcam livremente. Ver [categorias e tags](../regras-de-negocio/categorias-e-tags.md).
 6. **Recorrência** (`Recurrence`) gera parcelamentos e lançamentos fixos. Ver [recorrências](../regras-de-negocio/recorrencias.md).
 7. **Meta** (`Goal`) é um objetivo de guardar um valor, alimentado por lançamentos vinculados ou pelo saldo de uma conta. Ver [metas](../regras-de-negocio/metas.md).

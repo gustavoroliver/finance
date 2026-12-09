@@ -1,7 +1,7 @@
-import { groupTransactionsByDay, NO_TRANSACTION_FILTERS, transactionTotals, type TransactionFilters, type TransactionTableRow } from '@finance/client';
+import { groupTransactionsByDay, NO_TRANSACTION_FILTERS, TRANSACTION_SITUATIONS, transactionTotals, type TransactionFilters, type TransactionTableRow } from '@finance/client';
 import { FlashList } from '@shopify/flash-list';
-import { useRouter } from 'expo-router';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { useActiveProfile } from '../shell/ActiveProfile.tsx';
 import { invoiceRoute, transactionRoute } from '../shell/routes.ts';
@@ -77,7 +77,8 @@ function TransactionItem(props: { readonly row: TransactionTableRow; readonly fi
  * resultado no topo, a lista por dia numa `FlashList` — um mês tem centenas de linhas, e a
  * reciclagem mantém a rolagem fluida com o núcleo na mesma thread —, a busca e os filtros em
  * folha. A tabela é a do desktop (`buildTransactionTable`): sem filtro, as compras do cartão ficam
- * na linha da fatura, que abre o cartão.
+ * na linha da fatura, que abre o cartão. O parâmetro `situation` (vindo do selo de atrasados do
+ * Início, `pendingTransactionsRoute`) troca os filtros por essa situação.
  *
  * @return A tela.
  */
@@ -91,6 +92,17 @@ export function TransactionsScreen(): ReactNode {
     const state = useTransactionTable(profile.id, period, filters);
     const placeholder = useThemeColor('muted');
     const active = countActiveFilters(filters);
+    const { situation } = useLocalSearchParams<{ situation?: string }>();
+
+    // A aba fica montada entre as visitas: o parâmetro é aplicado e limpo, para que o próximo toque
+    // no selo do Início, com o mesmo valor, volte a aplicar o filtro.
+    useEffect(() => {
+        const requested = TRANSACTION_SITUATIONS.find((value) => value === situation);
+        if (requested !== undefined) {
+            setFilters({ ...NO_TRANSACTION_FILTERS, situation: requested });
+            router.setParams({ situation: undefined });
+        }
+    }, [situation, router]);
 
     const items = useMemo((): readonly ListItem[] => {
         if (state.table === null) {

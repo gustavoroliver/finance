@@ -34,7 +34,7 @@ import { RowReader } from './RowReader.ts';
 // transação num extrato excluído não existe mais para o usuário.
 const SELECT_TRANSACTION = `
     SELECT t.id, t.sub_category_id, t.bank_statement_id, t.invoice_id, t.destination_account_id,
-        t.partner_id, t.goal_id, t.goal_withdrawal, t.recurrence_id, t.occurrence, t.name, t.description, t.value, t.currency,
+        t.partner_id, t.goal_id, t.goal_withdrawal, t.recurrence_id, t.occurrence, t.partial_of_id, t.name, t.description, t.value, t.currency,
         t.conversion_rate, t.due_date, t.paid, t.payment_date, t.charges, t.type,
         bs.account_id AS statement_account_id, bs.year AS statement_year, bs.month AS statement_month,
         i.credit_card_id AS invoice_card_id, i.year AS invoice_year, i.month AS invoice_month,
@@ -90,20 +90,20 @@ export class SqliteTransactionRepository implements TransactionRepository {
     public insert(transaction: Transaction): void {
         const { changes } = this.database.run(
             `INSERT INTO transactions (id, sub_category_id, bank_statement_id, invoice_id, destination_account_id,
-                partner_id, goal_id, goal_withdrawal, recurrence_id, occurrence, name, description, value, currency, conversion_rate,
+                partner_id, goal_id, goal_withdrawal, recurrence_id, occurrence, partial_of_id, name, description, value, currency, conversion_rate,
                 due_date, paid, payment_date, charges, type, updated_at)
             VALUES (:id, :subCategoryId, :statementId, :invoiceId, :destinationAccountId,
-                :partnerId, :goalId, :goalWithdrawal, :recurrenceId, :occurrence, :name, :description, :value, :currency, :conversionRate,
+                :partnerId, :goalId, :goalWithdrawal, :recurrenceId, :occurrence, :partialOfId, :name, :description, :value, :currency, :conversionRate,
                 :dueDate, :paid, :paymentDate, :charges, :type, :now)
             ON CONFLICT (id) DO UPDATE SET sub_category_id = excluded.sub_category_id, bank_statement_id = excluded.bank_statement_id,
                 invoice_id = excluded.invoice_id, destination_account_id = excluded.destination_account_id,
                 partner_id = excluded.partner_id, goal_id = excluded.goal_id, goal_withdrawal = excluded.goal_withdrawal, recurrence_id = excluded.recurrence_id,
-                occurrence = excluded.occurrence, name = excluded.name, description = excluded.description, value = excluded.value,
+                occurrence = excluded.occurrence, partial_of_id = excluded.partial_of_id, name = excluded.name, description = excluded.description, value = excluded.value,
                 currency = excluded.currency, conversion_rate = excluded.conversion_rate, due_date = excluded.due_date,
                 paid = excluded.paid, payment_date = excluded.payment_date, charges = excluded.charges, type = excluded.type,
                 created_at = strftime('%Y-%m-%d %H:%M:%S', 'now'), updated_at = excluded.updated_at, deleted_at = NULL
             WHERE transactions.deleted_at IS NOT NULL`,
-            { ...this.contentParams(transaction), recurrenceId: transaction.recurrenceId, occurrence: transaction.occurrence },
+            { ...this.contentParams(transaction), recurrenceId: transaction.recurrenceId, occurrence: transaction.occurrence, partialOfId: transaction.partialOfId },
         );
         if (changes === 0) {
             throw new Error(`a transação ${transaction.id} já existe e está viva`);
@@ -112,8 +112,8 @@ export class SqliteTransactionRepository implements TransactionRepository {
     }
 
     /**
-     * Regrava todos os campos editáveis; `recurrence_id` fica de fora porque o vínculo com a
-     * regra nunca muda depois de emitido.
+     * Regrava todos os campos editáveis; `recurrence_id` e `partial_of_id` ficam de fora porque
+     * o vínculo com a regra e com o lançamento pago em parte nunca muda depois de gravado.
      *
      * @param transaction Transação editada.
      * @return void
@@ -236,7 +236,7 @@ export class SqliteTransactionRepository implements TransactionRepository {
     /**
      * @param accountId Conta de destino.
      * @param period Mês da data de caixa (`cashDateSql`), o mesmo critério do recálculo.
-     * @return As transferências e investimentos vivos que chegam à conta no mês.
+     * @return As transferências vivas que chegam à conta no mês.
      */
     public listIncoming(accountId: AccountId, period: YearMonth): readonly Transaction[] {
         const { start, end } = monthBounds(period);
@@ -252,6 +252,9 @@ export class SqliteTransactionRepository implements TransactionRepository {
      * de origem, mas o perfil de destino também precisa vê-la na lista do mês — é dinheiro
      * que entrou nele. Ela vem com o `profileId` da origem, que é como a UI a reconhece e a
      * mostra só para leitura.
+     * Regra de negócio (Transações, transacoes §8.1): o lançamento de conta entra pela data de caixa
+     * (`Transaction.cashDate`), para a lista mostrar o valor no mês em que o dinheiro se moveu; o de
+     * cartão segue pelo vencimento, porque quem decide o mês dele é a fatura.
      *
      * @param profileId Perfil consultado.
      * @param from Primeira data incluída.
@@ -261,7 +264,8 @@ export class SqliteTransactionRepository implements TransactionRepository {
      */
     public listByProfileBetween(profileId: ProfileId, from: LocalDate, to: LocalDate): readonly Transaction[] {
         return this.list(
-            `WHERE t.deleted_at IS NULL AND t.due_date BETWEEN :from AND :to
+            `WHERE t.deleted_at IS NULL
+                AND CASE WHEN t.invoice_id IS NULL THEN COALESCE(t.payment_date, t.due_date) ELSE t.due_date END BETWEEN :from AND :to
                 AND (p.id = :profileId OR (t.type = :transference AND t.destination_account_id IN (
                     SELECT da.id FROM accounts da WHERE da.profile_id = :profileId AND da.deleted_at IS NULL
                 ))) ${ORDER}`,
@@ -388,6 +392,7 @@ export class SqliteTransactionRepository implements TransactionRepository {
             profileId: ProfileId(reader.text('profile_id')),
             recurrenceId: nullableId('recurrence_id', RecurrenceId),
             occurrence: reader.nullableNumber('occurrence'),
+            partialOfId: nullableId('partial_of_id', TransactionId),
             type: decodeEnum(TRANSACTION_TYPE_CODE, reader.number('type'), 'transactions'),
             container: this.toContainer(reader),
             subCategoryId: SubCategoryId(reader.text('sub_category_id')),

@@ -66,7 +66,7 @@ Regra de negócio (Extrato): entram no movimento de um mês
 [`StatementFlows.ts`](../../../packages/core/src/domain/statement/StatementFlows.ts)):
 
 1. as transações do extrato, pelo **efeito na origem** ([transações §1.2](transacoes.md#12-sinal-do-valor-e-estorno));
-2. as transferências e investimentos que **chegam** à conta, pelo efeito no destino, no mês da
+2. as transferências que **chegam** à conta, pelo efeito no destino, no mês da
    data de caixa — o pagamento parcial de fatura é uma delas, com valor negativo;
 3. as faturas **pagas** vinculadas ao extrato, no consolidado e no previsto;
 4. só no **previsto**, as faturas **em aberto** dos cartões que a conta paga, no mês do
@@ -174,10 +174,9 @@ Testes: [`integrity.test.ts`](../../../packages/core/test/services/integrity.tes
 
 ### 4.1 Uma linha só
 
-Regra de negócio (Transferência): transferência (`transference`) e investimento (`investment`)
-são os únicos tipos com **conta de destino**, e são **uma única linha**, no contêiner da
-origem. Saem da origem e entram no destino no mês da mesma data de caixa, com o mesmo valor e a
-mesma situação de pago dos dois lados; os encargos ficam na origem
+Regra de negócio (Transferência): a transferência (`transference`) é o único tipo com **conta de
+destino**, e é **uma única linha**, no contêiner da origem. Sai da origem e entra no destino no
+mês da mesma data de caixa, com o mesmo valor e a mesma situação de pago dos dois lados; os encargos ficam na origem
 ([transações §1.3](transacoes.md#13-encargos)). Editar ou excluir afeta as duas contas ao mesmo
 tempo. O destino precisa ser diferente da origem (`destination-equals-origin`). Ver
 [decisões](../decisoes.md) ([ADR 61](../decisoes.md#adr-61)).
@@ -188,7 +187,7 @@ Regra de negócio (Transferência entre perfis): a conta de destino de uma **tra
 ser de outro perfil — mover dinheiro da conta pessoal para a da empresa é um fato que os dois
 lados registram. Condições (`TransactionComposer.requireDestination`):
 
-1. só `transference`; investimento fica no perfil (`reference-outside-profile`);
+1. só a transferência; receita e despesa não têm destino (`reference-outside-profile` quando vêm com um);
 2. a origem é uma **conta**; o pagamento parcial de fatura não cruza perfis
    (`cross-profile-transfer-requires-account`);
 3. os dois perfis têm a **mesma moeda** (`cross-profile-transfer-currency-mismatch`), porque a
@@ -202,7 +201,7 @@ oferece as contas dos outros perfis de mesma moeda. Testes:
 ### 4.3 Transferência não é receita nem despesa do perfil
 
 Regra de negócio (Transações): no resultado do perfil (lista de transações, relatórios),
-transferências e investimentos **dentro do perfil** ficam de fora — só movem dinheiro entre
+transferências **dentro do perfil** ficam de fora — só movem dinheiro entre
 contas dele. A transferência entre perfis entra: para este perfil o dinheiro de fato saiu ou
 chegou ([transações §8.2](transacoes.md#82-resultado-do-mês)).
 
@@ -244,7 +243,7 @@ Regra de negócio (Contas): excluir a conta apaga, em cadeia
 |---|---|
 | Os extratos e as transações da conta | São dela |
 | Os cartões que ela paga, com as faturas e os lançamentos delas | O cartão não existe sem a conta que o quita |
-| As transferências e investimentos em que ela é a **conta de destino**, inclusive de outro perfil | A linha única ficaria sem um dos lados |
+| As transferências em que ela é a **conta de destino**, inclusive de outro perfil | A linha única ficaria sem um dos lados |
 | As recorrências com a conta (ou um cartão que ela paga) como origem, ou com a conta como destino | A regra não emite para quem não existe mais |
 | As metas vinculadas à conta | O progresso delas é o saldo da conta |
 
@@ -305,6 +304,3 @@ Testes de tela: [`accounts.spec.ts`](../../../apps/desktop/e2e/accounts.spec.ts)
   cache. Transações órfãs (sem extrato nem fatura) e anexos ausentes ainda não são procurados.
   Um cache de conta errado que coincida com o fechamento de um mês anterior passa despercebido,
   porque não se sabe quando o saldo foi gravado ([§3.5](#35-verificação-de-integridade)).
-- **Data da lista × data do extrato:** a lista de Transações filtra lançamentos de conta pelo
-  vencimento, e o extrato, pela data de caixa
-  ([transações §9](transacoes.md#9-limitações-conhecidas)).

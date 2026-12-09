@@ -6,7 +6,7 @@ import { launchApp, removeUserData } from './launchApp.ts';
 /*
  * Cartões (cartoes-e-faturas §3) no app empacotado: a lista com a fatura do mês e os totais,
  * o detalhe com os quatro números, os lançamentos e as próximas faturas, e as ações pagar,
- * pagamento parcial e reabrir. Os cliques usam `dispatchEvent` e os menus e listas do Radix são
+ * pagamento parcial, reabrir e adiantar parcelas. Os cliques usam `dispatchEvent` e os menus e listas do Radix são
  * operados pelo teclado, pelo motivo explicado em `firstUse.ts`.
  */
 
@@ -182,6 +182,59 @@ test('fatura: lista com totais, detalhe, pagamento parcial, pagar e o extrato da
         const invoiceRow = movements.getByRole('row', { name: new RegExp(`^07${month} Fatura Roxinho`) });
         await expect(invoiceRow).toContainText('−R$ 100,00Paga');
         await expect(movements.getByRole('row', { name: new RegExp(`^04${month} Pagamento parcial`) })).toContainText('⇄ −R$ 50,00');
+    } finally {
+        await app.close();
+        removeUserData(userData);
+    }
+});
+
+test('fatura: adiantar a parcela marcada de uma compra parcelada (cartoes-e-faturas §2.5)', async () => {
+    const { app, window: page, userData } = await launchApp();
+    try {
+        await completeFirstUse(page, { profileName: 'Gustavo', accountName: 'Nubank', openingBalance: '1.000,00' });
+        const period = currentPeriod(new Date());
+        await seedCards(page, period);
+        // Cadeira em 3x no Roxinho, do dia 5 do mês: cai nas três faturas depois da do mês.
+        await page.evaluate(async ({ period }) => {
+            const { core } = window.finance;
+            const { lastProfileId: profileId } = await window.finance.preferences.get();
+            const cards = profileId === null ? null : await core.call('creditCards.list', { profileId, period });
+            const tree = profileId === null ? null : await core.call('categories.tree', { profileId });
+            const roxinho = cards?.ok === true ? cards.data.creditCards.find((card) => card.name === 'Roxinho') : undefined;
+            const subCategory = tree?.ok === true ? tree.data[0]?.subCategories[0] : undefined;
+            if (profileId === null || roxinho === undefined || subCategory === undefined) {
+                throw new Error('cenário incompleto');
+            }
+            const chair = await core.call('transactions.create', {
+                profileId,
+                subCategoryId: subCategory.id,
+                type: 'expense',
+                source: { kind: 'creditCard', creditCardId: roxinho.id },
+                name: 'Cadeira',
+                value: 300,
+                dueDate: `${period}-05`,
+                repeat: { kind: 'installments', frequency: 'monthly', installments: 3, valueType: 'total' },
+            });
+            if (!chair.ok) {
+                throw new Error('parcelamento não criado');
+            }
+        }, { period });
+        await openCards(page);
+        await page.getByRole('list', { name: 'Cartões' }).getByRole('link', { name: /^Roxinho/ }).dispatchEvent('click');
+        const figures = page.getByRole('region', { name: 'Resumo da fatura' });
+        await expect(figures).toContainText('Total a pagarR$ 150,00Em aberto');
+
+        await page.getByRole('button', { name: 'Adiantar parcelas' }).dispatchEvent('click');
+        const dialog = page.getByRole('dialog', { name: /^Adiantar parcelas para a fatura de/ });
+        await expect(dialog).toContainText('Cadeira');
+        await expect(dialog).toContainText('3 parcelas futuras de 3');
+        await dialog.getByRole('checkbox', { name: /^3\/3/ }).dispatchEvent('click');
+        await expect(dialog).toContainText('1 parcela (R$ 100,00) vai para a fatura de');
+        await expect(dialog).toContainText('Total da fatura: R$ 150,00 → R$ 250,00');
+        await dialog.getByRole('button', { name: 'Adiantar 1 parcela' }).dispatchEvent('click');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(figures).toContainText('Total a pagarR$ 250,00Em aberto');
+        await expect(page.getByRole('region', { name: 'Lançamentos' })).toContainText('Cadeira');
     } finally {
         await app.close();
         removeUserData(userData);

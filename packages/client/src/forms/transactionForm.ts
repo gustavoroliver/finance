@@ -137,7 +137,7 @@ export function sourceKey(option: Pick<SourceOption, 'kind' | 'id'>): string {
  * Valor de uma opção no campo "Conta de destino". Diferente da origem, o campo guarda o id puro
  * da conta: é o que o lançamento editado traz (`transactionFormFrom`) e o que a rota recebe em
  * `destinationAccountId`. Usar a `sourceKey` aqui mandava `account:<id>` ao núcleo, que o recusa
- * como id inválido, e nenhuma transferência ou investimento pelo formulário era gravado.
+ * como id inválido, e nenhuma transferência pelo formulário era gravado.
  *
  * @param option Conta oferecida como destino.
  * @return O id da conta.
@@ -380,8 +380,8 @@ const INSTALLMENTS_RANGE = { min: 2, max: 360 } as const;
  * Regra de negócio (Transações, banco-de-dados §4.13): o valor é lançado positivo e o tipo dá a
  * direção; o "±" o grava negativo, invertendo o efeito (estorno, devolução). Encargos são sempre
  * custo da origem, então não têm sinal. Pago e data de pagamento andam juntos (transacoes §2.1).
- * Regra de negócio (Transferência): transferência e investimento exigem a conta de destino, e só
- * eles têm uma — o destino escolhido antes de trocar o tipo não vai junto.
+ * Regra de negócio (Transferência): a transferência exige a conta de destino, e só ela tem
+ * uma — o destino escolhido antes de trocar o tipo não vai junto.
  * Regra de negócio (Metas, metas §3.1): só receita e transferência alimentam uma
  * meta — a meta escolhida antes de trocar para outro tipo também não vai junto. Só a
  * transferência pode retirar dinheiro dela (metas §3.2).

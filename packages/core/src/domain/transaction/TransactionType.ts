@@ -1,21 +1,22 @@
 import type { Money } from '../shared/Money.ts';
 
 /** Tipo da transação (banco-de-dados §4.13). */
-export type TransactionType = 'income' | 'expense' | 'transference' | 'investment';
+export type TransactionType = 'income' | 'expense' | 'transference';
 
-export const TRANSACTION_TYPES: readonly TransactionType[] = ['income', 'expense', 'transference', 'investment'];
+export const TRANSACTION_TYPES: readonly TransactionType[] = ['income', 'expense', 'transference'];
 
 /**
- * Regra de negócio (Transferência): só transferências e investimentos têm conta de
- * destino — são os tipos que movem dinheiro entre duas contas (banco-de-dados §4.13). O
- * investimento fica no perfil; a transferência pode chegar a uma conta de outro perfil
- * (`TransactionComposer.requireDestination`).
+ * Regra de negócio (Transferência): só a transferência tem conta de destino — é o tipo que
+ * move dinheiro entre duas contas, do mesmo perfil ou de outro
+ * (`TransactionComposer.requireDestination`; banco-de-dados §4.13). Guardar numa conta de
+ * investimentos também é transferência: o tipo "investimento" saiu porque só repetia a
+ * transferência com menos possibilidades (transacoes §1.1).
  *
  * @param type Tipo da transação.
  * @return `true` quando o tipo leva dinheiro a uma conta de destino.
  */
 export function movesToDestination(type: TransactionType): boolean {
-    return type === 'transference' || type === 'investment';
+    return type === 'transference';
 }
 
 /**
@@ -49,7 +50,7 @@ export function withdrawsFromGoal(type: TransactionType): boolean {
  * contêiner de **origem** — o extrato da conta ou a fatura do cartão.
  *
  * Regra de negócio (Transações): `value` é lançado positivo e o tipo dá a direção —
- * `income` soma; `expense`, `transference` e `investment` saem da origem; um `value`
+ * `income` soma; `expense` e `transference` saem da origem; um `value`
  * negativo inverte o efeito (estorno, devolução) (banco-de-dados §4.13).
  * Regra de negócio (Encargos): `charges` — juros e tarifas — são **sempre custo da
  * origem**, em qualquer tipo: despesa 100 + 2 → −102; receita 1000 com tarifa 10 → +990;
@@ -70,7 +71,7 @@ export function originEffect(type: TransactionType, value: Money, charges: Money
 }
 
 /**
- * Efeito no saldo da conta de **destino** de uma transferência ou investimento.
+ * Efeito no saldo da conta de **destino** de uma transferência.
  * Regra de negócio (Transferência): uma transferência é uma linha só, que sai da origem e
  * entra no destino com o mesmo valor; os encargos ficam na origem (banco-de-dados §4.13).
  * Um valor negativo inverte a direção — é assim que o pagamento parcial de fatura tira

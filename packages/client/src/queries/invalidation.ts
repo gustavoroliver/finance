@@ -88,6 +88,8 @@ const MONEY: readonly ReadRoute[] = [
     'invoices.suggest',
     'invoices.get',
     'invoices.listByCard',
+    // As parcelas que podem ser adiantadas mudam com as compras, as séries e os pagamentos de fatura.
+    'invoices.advanceableInstallments',
     'integrity.verifyBalances',
     ...REPORT_RESULTS,
     ...OVERVIEW_RESULTS,
@@ -181,6 +183,8 @@ const INVALIDATIONS: Readonly<Record<WriteRoute, readonly ReadRoute[]>> = {
     'transactions.update': MONEY,
     'transactions.delete': MONEY,
     'transactions.setPaid': MONEY,
+    // Divide o lançamento: muda o original, cria a parte paga e mexe nos saldos do mês do pagamento.
+    'transactions.payPartially': MONEY,
     // O sócio que pagou não mexe em saldo: muda só a transação e o grupo de sócio dos relatórios.
     'transactions.setPartner': ['transactions.get', 'transactions.listByPeriod', 'recurrences.occurrences', 'partners.list', ...REPORT_RESULTS],
     // O complemento emite ocorrências: mexe em extratos, faturas e relatórios dos meses à frente.
@@ -203,6 +207,9 @@ const INVALIDATIONS: Readonly<Record<WriteRoute, readonly ReadRoute[]>> = {
     'balances.rebuildAccount': MONEY,
     'invoices.pay': MONEY,
     'invoices.reopen': MONEY,
+    // Adiantar parcelas tira valor das faturas futuras e põe na mostrada: mexe nos totais, no
+    // previsto da conta pagadora e nas parcelas de cada série.
+    'invoices.advanceInstallments': MONEY,
 };
 
 /**

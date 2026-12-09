@@ -71,7 +71,7 @@ export interface TransactionRow {
     readonly kind: 'transaction';
     readonly id: string;
     readonly transaction: TransactionResponse;
-    /** Vencimento `YYYY-MM-DD`, para ordenar; a lista do mês vem pelo vencimento. */
+    /** Data da lista `YYYY-MM-DD`, para ordenar e agrupar por dia: a de caixa na conta (transacoes §8.1), o vencimento no cartão. */
     readonly dueDate: string;
     /** `08/10`. */
     readonly date: string;
@@ -94,6 +94,8 @@ export interface TransactionRow {
     readonly recurring: boolean;
     /** A coluna "Rec." da tabela: "3/12", "Fixa"; `null` num lançamento avulso. */
     readonly recurrenceTag: string | null;
+    /** Para o filtro "Recorrência"; `null` quando a série ainda não carregou e o tipo é desconhecido. */
+    readonly recurrenceKind: TransactionRecurrenceKind | null;
     /**
      * Transferência recebida de outro perfil: quem edita, paga ou exclui é o perfil de
      * origem, dono da linha (banco-de-dados §4.13, uma transferência é uma linha só).
@@ -138,6 +140,30 @@ export interface InvoiceTableRow {
     readonly recurrenceTag: null;
 }
 
+/**
+ * Como o lançamento nasceu (filtro "Recorrência", transacoes §8.1): `single` é o avulso, sem série;
+ * `installments` e `fixed` seguem o `kind` da série (recorrencias §1).
+ */
+export type TransactionRecurrenceKind = 'single' | 'installments' | 'fixed';
+
+/** Opções do filtro "Recorrência", na ordem da tela: o avulso, o mais comum, primeiro. */
+export const TRANSACTION_RECURRENCE_KINDS: readonly TransactionRecurrenceKind[] = ['single', 'installments', 'fixed'];
+
+/** Rótulos do filtro "Recorrência", os mesmos nos dois apps. */
+const RECURRENCE_KIND_LABELS: Readonly<Record<TransactionRecurrenceKind, string>> = {
+    single: 'Avulsa',
+    installments: 'Parcelada',
+    fixed: 'Fixa',
+};
+
+/**
+ * @param kind Tipo de recorrência do filtro.
+ * @return O rótulo ("Avulsa", "Parcelada", "Fixa").
+ */
+export function formatTransactionRecurrenceKind(kind: TransactionRecurrenceKind): string {
+    return RECURRENCE_KIND_LABELS[kind];
+}
+
 /** Uma linha da tabela de Transações: um lançamento ou, na tabela agrupada, uma fatura. */
 export type TransactionTableRow = TransactionRow | InvoiceTableRow;
 
@@ -148,11 +174,12 @@ export interface TransactionFilters {
     /** Tag que o lançamento precisa ter (filtro "Tag" da tela). */
     readonly tagId: string | null;
     readonly situation: TransactionSituation | null;
+    readonly recurrence: TransactionRecurrenceKind | null;
     readonly search: string;
 }
 
 /** Nenhum filtro: o estado inicial da tela. */
-export const NO_TRANSACTION_FILTERS: TransactionFilters = { container: null, category: null, tagId: null, situation: null, search: '' };
+export const NO_TRANSACTION_FILTERS: TransactionFilters = { container: null, category: null, tagId: null, situation: null, recurrence: null, search: '' };
 
 /** Situações na ordem dos filtros e da ordenação: o que ainda vai sair da conta vem primeiro. */
 export const TRANSACTION_SITUATIONS: readonly TransactionSituation[] = ['pending', 'onInvoice', 'paid', 'invoicePaid'];
@@ -200,7 +227,7 @@ export interface TransactionTable {
     readonly rows: readonly TransactionTableRow[];
     /** As compras do cartão estão agrupadas nas linhas das faturas: a tela explica como vê-las. */
     readonly grouped: boolean;
-    /** Resultado das linhas visíveis sem transferências e investimentos; `null` sem linhas. */
+    /** Resultado das linhas visíveis sem transferências; `null` sem linhas. */
     readonly result: MoneyResponse | null;
     /**
      * `7 lançamentos · resultado +R$ 6.280,68`, `5 lançamentos · 2 faturas · resultado …` na
@@ -215,7 +242,7 @@ export interface TransactionTable {
  * centenas de linhas e filtrar no núcleo só acrescentaria rotas (transacoes §8.1).
  *
  * Regra de negócio (Transações): o "resultado" é o efeito no saldo das entradas e saídas
- * visíveis; transferências e investimentos dentro do perfil ficam de fora porque só movem
+ * visíveis; transferências dentro do perfil ficam de fora porque só movem
  * dinheiro entre contas do próprio perfil — somá-los mostraria uma saída que não é gasto. A
  * transferência entre perfis entra, como nos relatórios: para este perfil, o dinheiro de fato
  * saiu ou chegou.
@@ -257,7 +284,7 @@ export function buildTransactionTable(source: TransactionTableSource, filters: T
  * @return `true` quando nenhum filtro está escolhido — só então a tabela agrupa as faturas.
  */
 function hasNoFilter(filters: TransactionFilters): boolean {
-    return filters.container === null && filters.category === null && filters.tagId === null && filters.situation === null && filters.search.trim() === '';
+    return filters.container === null && filters.category === null && filters.tagId === null && filters.situation === null && filters.recurrence === null && filters.search.trim() === '';
 }
 
 /**
@@ -377,22 +404,29 @@ function createLookup(source: TransactionTableSource): Lookup {
 }
 
 /**
+ * Monta a linha com a data pela qual o núcleo pôs a transação no mês, para a data mostrada e a
+ * ordem não contradizerem o mês da lista.
+ * Regra de negócio (Transações, transacoes §8.1): na conta vale a data de caixa — paga, a do
+ * pagamento; em aberto, o vencimento —; no cartão, o vencimento.
+ *
  * @param transaction Transação do núcleo.
  * @param lookup Índices dos cadastros.
  * @return A linha com os textos da tabela.
  */
 function toRow(transaction: TransactionResponse, lookup: Lookup): TransactionRow {
+    const listDate = transaction.container.kind === 'statement' ? (transaction.paymentDate ?? transaction.dueDate) : transaction.dueDate;
     const subCategory = lookup.subCategories.get(transaction.subCategoryId);
     const side = crossProfileSide(transaction, lookup);
     const effect = side === 'incoming' ? (transaction.destinationEffect ?? transaction.originEffect) : transaction.originEffect;
     const amount = side === null ? formatTransactionAmount(transaction.type, effect) : formatSignedTransfer(effect);
     const situation = situationOf(transaction, lookup);
+    const recurrence = transaction.recurrenceId === null ? undefined : lookup.recurrences.get(transaction.recurrenceId);
     return {
         kind: 'transaction',
         id: transaction.id,
         transaction,
-        dueDate: transaction.dueDate,
-        date: formatDayMonth(transaction.dueDate),
+        dueDate: listDate,
+        date: formatDayMonth(listDate),
         name: transaction.name,
         refund: transaction.type === 'expense' && transaction.value.amount < 0,
         categoryId: subCategory?.categoryId ?? null,
@@ -405,7 +439,8 @@ function toRow(transaction: TransactionResponse, lookup: Lookup): TransactionRow
         situation,
         situationText: SITUATION_LABELS[situation],
         recurring: transaction.recurrenceId !== null,
-        recurrenceTag: formatRecurrenceTag(transaction, transaction.recurrenceId === null ? undefined : lookup.recurrences.get(transaction.recurrenceId)),
+        recurrenceTag: formatRecurrenceTag(transaction, recurrence),
+        recurrenceKind: transaction.recurrenceId === null ? 'single' : (recurrence?.kind ?? null),
         readOnly: side === 'incoming',
         invoicePayment: transaction.container.kind === 'invoice' && transaction.destinationAccountId !== null,
     };
@@ -453,7 +488,7 @@ function directionOf(effect: MoneyResponse): TransactionDirection {
 
 /**
  * Valor de um lançamento como a tabela e a prévia do formulário o mostram, sem depender só da
- * cor (desktop §7.3): transferência e investimento com `⇄` e em módulo, porque só
+ * cor (desktop §7.3): transferência com `⇄` e em módulo, porque só
  * movem dinheiro entre contas do perfil; o resto com o sinal do efeito no saldo, que já inclui
  * estorno e encargos.
  *
@@ -462,7 +497,7 @@ function directionOf(effect: MoneyResponse): TransactionDirection {
  * @return O texto (`−R$ 487,32`, `+R$ 23,90`, `⇄ R$ 500,00`) e o sentido.
  */
 export function formatTransactionAmount(type: TransactionResponse['type'], effect: MoneyResponse): { readonly text: string; readonly direction: TransactionDirection } {
-    if (type === 'transference' || type === 'investment') {
+    if (type === 'transference') {
         return { text: `⇄ ${formatMoney(effect, 'absolute')}`, direction: 'transfer' };
     }
     return { text: formatMoney(effect, 'always'), direction: effect.amount < 0 ? 'out' : 'in' };
@@ -510,6 +545,7 @@ function matches(row: TransactionRow, filters: TransactionFilters): boolean {
         && matchesCategory(row, filters.category)
         && (filters.tagId === null || row.transaction.tagIds.includes(filters.tagId))
         && (filters.situation === null || row.situation === filters.situation)
+        && (filters.recurrence === null || row.recurrenceKind === filters.recurrence)
         && matchesSearch(row.transaction, filters.search);
 }
 

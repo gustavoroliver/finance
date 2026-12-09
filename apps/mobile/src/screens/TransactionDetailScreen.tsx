@@ -1,5 +1,6 @@
 import {
     buildTransactionTable,
+    canPayPartially,
     describeError,
     describeTransactionDeletion,
     formatDate,
@@ -7,6 +8,7 @@ import {
     formatTransactionType,
     movementPermissions,
     NO_TRANSACTION_FILTERS,
+    partialPaymentWording,
     useAccounts,
     useCategoryTree,
     useCoreMutation,
@@ -25,6 +27,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useActiveProfile } from '../shell/ActiveProfile.tsx';
+import { PartialPaymentSheet } from '../transactions/PartialPaymentSheet.tsx';
 import { ScopeSheet, SeriesReviewSheet } from '../transactions/series.tsx';
 import { editTransactionRoute, ROUTES } from '../shell/routes.ts';
 import { Screen } from '../shell/Screen.tsx';
@@ -100,9 +103,10 @@ function useTransactionRow(transaction: TransactionResponse | undefined, profile
  * Detalhe do lançamento (transacoes §2.3 e §7): o valor em
  * destaque, os dados do lançamento e as ações. "Marcar como pago" só aparece onde o desktop
  * deixa: a compra no cartão segue a fatura e a transferência que chega de outro perfil é só
- * leitura (`movementPermissions`). Excluir pede confirmação com o texto do desktop
- * (`describeTransactionDeletion`); numa ocorrência de série, o escopo e a revisão
- * (recorrencias §7).
+ * leitura (`movementPermissions`). "Pagar uma parte" (ou "Receber", na receita) aparece no
+ * lançamento em aberto de uma conta (`canPayPartially`, transacoes §2.4). Excluir pede
+ * confirmação com o texto do desktop (`describeTransactionDeletion`); numa ocorrência de série, o
+ * escopo e a revisão (recorrencias §7).
  *
  * @return A tela.
  */
@@ -121,6 +125,7 @@ export function TransactionDetailScreen(): ReactNode {
     const setPaid = useCoreMutation('transactions.setPaid');
     const remove = useCoreMutation('transactions.delete');
     const [confirming, setConfirming] = useState(false);
+    const [payingPart, setPayingPart] = useState(false);
     // Exclusão de uma ocorrência de série: o escopo e, fora "somente esta", a revisão do que sai.
     const [deleting, setDeleting] = useState<{ readonly step: 'scope' } | { readonly step: 'review'; readonly scope: EditScope } | null>(null);
 
@@ -222,6 +227,15 @@ export function TransactionDetailScreen(): ReactNode {
                             }}
                         />
                     )}
+                    {canPayPartially(transaction, profile.id) && (
+                        <Button
+                            label={partialPaymentWording(transaction.type).action}
+                            variant="secondary"
+                            onPress={() => {
+                                setPayingPart(true);
+                            }}
+                        />
+                    )}
                     <Button
                         label="Editar"
                         variant="secondary"
@@ -248,6 +262,14 @@ export function TransactionDetailScreen(): ReactNode {
                         />
                     )}
                 </View>
+            )}
+            {payingPart && (
+                <PartialPaymentSheet
+                    transaction={transaction}
+                    onClose={() => {
+                        setPayingPart(false);
+                    }}
+                />
             )}
             {transaction.recurrenceId !== null && (
                 <ScopeSheet

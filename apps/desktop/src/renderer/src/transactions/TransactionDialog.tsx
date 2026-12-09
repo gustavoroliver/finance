@@ -40,7 +40,7 @@ export function TransactionDialog({
 }): ReactNode {
     // Ex.: "Despesa · parcela 3 de 12 (valor total R$ 4.800,00)".
     const subtitle = transaction === null
-        ? 'Despesa, receita, transferência ou investimento.'
+        ? 'Despesa, receita ou transferência.'
         : [formatTransactionType(transaction.type), recurrence === null ? container : describeOccurrence(transaction, recurrence)].filter((part) => part !== null).join(' · ');
     return (
         <Dialog

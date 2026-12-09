@@ -59,7 +59,7 @@ export interface DeletionScope {
 export interface DeletionRepository {
     /**
      * Regra de negócio (Contas): excluir a conta apaga seus extratos e transações, os
-     * cartões que ela paga com faturas e lançamentos, e as transferências e investimentos em
+     * cartões que ela paga com faturas e lançamentos, e as transferências em
      * que ela é a conta de destino (contas §5).
      *
      * @param accountId Conta a excluir.

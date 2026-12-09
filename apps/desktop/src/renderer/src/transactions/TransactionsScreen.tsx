@@ -2,10 +2,12 @@ import {
     buildTransactionTable,
     formatMonthAbbreviation,
     formatMonthShort,
+    formatTransactionRecurrenceKind,
     formatTransactionSituation,
     type MovementColumn,
     movementsFromTransactions,
     sourceKey,
+    TRANSACTION_RECURRENCE_KINDS,
     TRANSACTION_SITUATIONS,
     type TransactionFilters,
     type TransactionTable,
@@ -223,11 +225,11 @@ function initialSourceOf(filters: TransactionFilters): string {
  * @return Os mesmos filtros todos vazios — o "Limpar filtros" do estado vazio.
  */
 function withoutFilters(filters: TransactionFilters): TransactionFilters {
-    return { ...filters, container: null, category: null, tagId: null, situation: null, search: '' };
+    return { ...filters, container: null, category: null, tagId: null, situation: null, recurrence: null, search: '' };
 }
 
 /**
- * Barra de filtros (transacoes §8.1): busca, conta ou cartão, categoria, tag e situação, com a
+ * Barra de filtros (transacoes §8.1): busca, conta ou cartão, categoria, tag, situação e recorrência, com a
  * linha-resumo à direita. As listas mostram também contas e cartões desativados: o histórico
  * continua neles, e filtrá-los é como achar o que foi lançado lá.
  *
@@ -289,7 +291,8 @@ function FilterBar({
 }
 
 /**
- * Os campos de cadastro da barra de filtros — conta ou cartão, categoria, tag e situação —, sem a
+ * Os campos de cadastro da barra de filtros — conta ou cartão, categoria, tag, situação e
+ * recorrência —, sem a
  * busca nem a linha-resumo. Exportado porque o Extrato (desktop §8.1) filtra os mesmos
  * lançamentos com os mesmos campos, e uma cópia deixaria as duas telas oferecendo opções
  * diferentes para o mesmo filtro.
@@ -379,6 +382,21 @@ export function TransactionFilterFields({
                     </SelectItem>
                 ))}
             </FilterSelect>
+            <FilterSelect
+                label="Recorrência"
+                width="w-30"
+                value={filters.recurrence ?? ''}
+                onChange={(value) => {
+                    onChange({ ...filters, recurrence: TRANSACTION_RECURRENCE_KINDS.find((kind) => kind === value) ?? null });
+                }}
+                allLabel="Todas"
+            >
+                {TRANSACTION_RECURRENCE_KINDS.map((kind) => (
+                    <SelectItem key={kind} value={kind}>
+                        {formatTransactionRecurrenceKind(kind)}
+                    </SelectItem>
+                ))}
+            </FilterSelect>
         </>
     );
 }
@@ -441,7 +459,7 @@ function FilterCombobox({
 }
 
 /**
- * Um filtro de lista curta e fixa da barra (a situação), com "Todas" no topo.
+ * Um filtro de lista curta e fixa da barra (situação, recorrência), com "Todas" no topo.
  *
  * @param props.label Rótulo acima do campo.
  * @param props.width Largura mínima, que cabe a opção mais longa sem cortar.

@@ -6,6 +6,7 @@ Termos do domínio e da arquitetura, com o identificador correspondente no códi
 
 - **Abertura do banco** (`openDatabase`): configura a conexão, faz o backup e aplica as migrations antes de montar o núcleo.
 - **Acerto** (`PartnerSettlement`): transferência sugerida entre sócios para igualar os aportes à participação.
+- **Adiantar parcelas** (`invoices.advanceInstallments`): trazer parcelas marcadas de compras parceladas, de faturas em aberto seguintes, para a fatura mostrada; muda só a fatura de cada parcela.
 - **Adaptador** (`BetterSqliteDatabase`, `ExpoSqliteDatabase`): implementação fina e sem regra de uma porta para uma plataforma.
 - **Agendamento pós-frame** (`afterFrame`): adia a chamada ao núcleo para depois do frame corrente, para o toque ser desenhado antes de a thread bloquear.
 - **Análise** (`analysis`): opção do formato que acrescenta o resultado (entradas − saídas) ou a variação mês a mês.
@@ -101,6 +102,7 @@ Termos do domínio e da arquitetura, com o identificador correspondente no códi
 - **Faixa** (`low`/`high`): cenário pessimista e otimista, saldo ∓ σ√t.
 - **Falha fatal** (`FailFastCoreClient`, `FailureGate`): no desktop, erro desconhecido que troca o app pela tela de erro.
 - **Fatura** (`Invoice`): contêiner mensal do cartão, paga ou em aberto.
+- **Fatura de destino** (adiantamento): a fatura mostrada, em aberto, que recebe as parcelas adiantadas (`invoices.advanceInstallments`).
 - **Fatura sugerida** (`invoices.suggest`): fatura que o ciclo indica para a data da compra. A escolhida é a verdade.
 - **Fechamento provável** (`closingDaySuggestion`): dia de fechamento sugerido para um cartão novo pelas datas de compra.
 - **Filtro do relatório** (`ReportFilter`): intervalo de tempo, base de data e atributos da transação; lista vazia não restringe.
@@ -188,7 +190,7 @@ Termos do domínio e da arquitetura, com o identificador correspondente no códi
 
 ## P
 
-- **Pagamento parcial**: transferência de valor negativo na fatura, com a conta que pagou como destino.
+- **Pagamento parcial**: na fatura, transferência de valor negativo com a conta que pagou como destino; num lançamento de conta, a divisão em parte paga e restante ([transações §2.4](regras-de-negocio/transacoes.md#24-pagamento-parcial)).
 - **Pai dono**: chave estrangeira `CASCADE` ou `NO ACTION`; se excluído com filho vivo, é revivido após a aplicação.
 - **Participação** (`percentage`): fração do sócio no perfil, com até duas casas decimais; as do perfil somam 100%.
 - **Patrimônio**: soma do consolidado de todas as contas, inclusive as fora do saldo total.
@@ -261,7 +263,7 @@ Termos do domínio e da arquitetura, com o identificador correspondente no códi
 - **Teto monetário** (`MONEY_MAX_AMOUNT`): ±1 trilhão, limite de todo valor informado pelo usuário.
 - **Tipo da meta** (`GoalFunding`): de onde vem o progresso — `transactions` (lançamentos vinculados) ou `account` (saldo de uma conta de investimento).
 - **Tokens de design** (`@finance/tokens`): cores, tipografia e espaçamentos como dados, que geram o tema do desktop e o preset do NativeWind.
-- **Transação** (`Transaction`): lançamento de receita, despesa, transferência ou investimento num extrato ou numa fatura.
+- **Transação** (`Transaction`): lançamento de receita, despesa ou transferência num extrato ou numa fatura.
 - **Transferência entre perfis**: transferência cuja conta de destino é de outro perfil da mesma moeda. No destino, é só leitura.
 - **Trava das migrations** (`checksums.lock`): hashes SHA-256 das migrations publicadas, que impedem editá-las.
 - **`through`**: vetor de quem envia um lote; o que o receptor passa a possuir ao aplicá-lo inteiro.

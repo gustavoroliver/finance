@@ -177,7 +177,7 @@ Implementação: `DATE_SQL` em [`SqliteReportQueryRepository.ts`](../../../packa
 
 | # | Filtro | Regra |
 |---|---|---|
-| A1 | Tipos | Receita, despesa, transferência, investimento |
+| A1 | Tipos | Receita, despesa, transferência |
 | A2 | Categorias e subcategorias | Entra a transação cuja subcategoria **ou** a categoria dessa subcategoria está escolhida |
 | A3 | Contas e cartões | A **origem**: o extrato da conta ou a fatura do cartão em que a transação está; contas e cartões escolhidos se somam (OU) |
 | A4 | Tags | **Qualquer uma** das escolhidas (padrão) ou **todas**; só vínculos e tags vivos contam |
@@ -259,9 +259,8 @@ movimentado, não o saldo; para ver entradas × saídas, agrupa-se por entrada o
 
 Com a dimensão `flow`, cada transação vira **um movimento por conta do perfil que ela toca**:
 
-- a **origem**, quando é do perfil: a receita soma; despesa, transferência e investimento
-  subtraem; o `value` negativo inverte;
-- o **destino** da transferência ou do investimento, quando é do perfil: soma o `value`.
+- a **origem**, quando é do perfil: a receita soma; despesa e transferência subtraem; o `value` negativo inverte;
+- o **destino** da transferência, quando é do perfil: soma o `value`.
 
 Consequências:
 
@@ -395,7 +394,7 @@ divide os **aportes**, e não as despesas — ver [decisões](../decisoes.md), [
 | # | Pergunta | Regra |
 |---|---|---|
 | P1 | Período | Os aportes de **todos os períodos** formam o total e a divisão. O mês de referência só recorta os indicadores do mês ("Aportes em out/2026", "Entradas sem sócio em out/2026") e a lista de entradas sem sócio, pelo **mês de caixa** (§2.1) |
-| P2 | O que é aporte? | **Receita** do perfil empresarial e **transferência que chega a ele de outro perfil**, com sócio. A receita vale o que entrou no saldo (valor − encargos); a transferência, o valor (os encargos são da origem). Despesa, investimento e transferência entre contas do próprio perfil não são aporte |
+| P2 | O que é aporte? | **Receita** do perfil empresarial e **transferência que chega a ele de outro perfil**, com sócio. A receita vale o que entrou no saldo (valor − encargos); a transferência, o valor (os encargos são da origem). Despesa e transferência entre contas do próprio perfil não são aporte |
 | P3 | "Deveria ter aportado" | Total de aportes **com sócio** × participação. Ex.: Matheus (60%) e Gustavo (40%) aportaram R$ 1.000,00 cada; do total de R$ 2.000,00, Matheus deveria R$ 1.200,00 e Gustavo R$ 800,00. Entradas sem sócio ficam **fora da divisão**: a receita de serviço é lucro, não aporte. Com as participações somando 100%, a sobra do arredondamento vai para os maiores restos, e a divisão soma exatamente o total |
 | P4 | Acerto | Diferença = aportou − deveria. O maior devedor paga o maior credor até zerar um dos dois — no exemplo, "Matheus transfere R$ 200,00 para Gustavo". **Sem acerto** quando as participações não somam 100%: as diferenças não fechariam em zero |
 | P5 | Entradas sem sócio | As entradas do mês (P2) sem sócio vivo do perfil, com a mesma fonte das somas: a lista soma o indicador. A transferência aparece como "Transferência recebida", com a conta de origem do outro perfil |
@@ -473,7 +472,7 @@ e com poucos meses o populacional subestimaria a incerteza.
   como entrada (`closingAt`).
 - **Avulsos pelo mês de caixa e pelo efeito no saldo** (`nonRecurringResults`), por quatro caminhos:
   1. o lançamento de uma conta do total, no mês do extrato (a receita soma, os demais tipos
-     subtraem, os encargos saem); a transferência ou o investimento para outra conta do total soma
+     subtraem, os encargos saem); a transferência para outra conta do total soma
      também no destino, e as duas pernas se anulam;
   2. a transferência que chega a uma conta do total vinda de fora dele (outro perfil, ou conta fora
      do total), que só soma;

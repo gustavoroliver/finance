@@ -1,7 +1,8 @@
 # Cartões e faturas
 
 Regras do cartão de crédito e da fatura: o ciclo de fechamento e vencimento, a fatura sugerida
-para cada compra, o pagamento total e parcial, a reabertura, o dia do pagamento, o limite usado,
+para cada compra, o adiantamento de parcelas, o pagamento total e parcial, a reabertura, o dia do
+pagamento, o limite usado,
 a linha da fatura que agrupa as compras na lista de Transações e o que acontece ao desativar ou
 excluir um cartão. Os saldos da conta pagadora estão em [contas](contas.md).
 
@@ -98,6 +99,42 @@ fechamento com o ajuste de fim de mês). "Próximas faturas" (`invoices.listByCa
 competência pedida, sempre, e as faturas existentes depois dela (parcelas e compras já lançadas).
 A situação na lista é "Em aberto · vence 10/10", "Paga em 07/10" ou, sem o dia gravado, "Paga no
 extrato de out" (`formatInvoiceSituation`).
+
+### 2.5 Adiantar parcelas
+
+Regra de negócio (Fatura): quando o banco antecipa parcelas de uma compra parcelada, elas passam a
+ser cobradas na fatura atual. No app, **adiantar é trocar a fatura de cada parcela escolhida** para
+a fatura mostrada na tela — a fatura escolhida é a verdade ([§2.2](#22-fatura-sugerida-e-fatura-escolhida))
+([`InstallmentAdvanceService`](../../../packages/core/src/services/invoice/InstallmentAdvanceService.ts)).
+
+1. **O que pode ser adiantado** (`invoices.advanceableInstallments`): as parcelas de séries
+   **parceladas** do cartão que estão em faturas **em aberto depois** da mostrada, agrupadas por
+   compra. A série fixa fica fora (assinatura não se antecipa), e a parcela numa fatura paga
+   também: tirá-la mudaria o total de um pagamento já feito.
+2. **O usuário marca cada parcela**: o banco pode antecipar as últimas ou as próximas, e só quem
+   tem a fatura do banco sabe quais foram. Há o atalho de marcar todas as parcelas futuras de uma
+   compra.
+3. **Sem desconto**: cada parcela muda de fatura com o mesmo valor. O desconto de juros que o banco
+   der é lançado à parte, como estorno na fatura.
+4. **Só muda a fatura**: a data, o valor e o número da parcela na série ficam como estão — a 11/12
+   adiantada continua sendo a 11/12. A edição "somente esta" e o deslocamento de fatura da série
+   não mudam ([recorrências §2.3](recorrencias.md#23-parcelas-no-cartão)).
+5. **A fatura de destino precisa estar em aberto** (`invoice-already-paid`): receber parcelas
+   reabriria a fatura paga em silêncio, e quem quer isso a reabre antes. Ela pode ainda não ter
+   lançamentos — as parcelas adiantadas podem ser as primeiras a cair nela.
+6. **Tudo ou nada** (`invoices.advanceInstallments`): uma parcela que deixou de ser adiantável
+   (paga, já movida, excluída em outro aparelho) recusa a operação inteira
+   (`installment-not-advanceable`), para o usuário não confirmar uma lista diferente da que viu.
+   As parcelas movidas e o recálculo da conta pagadora, nos meses de vencimento das faturas de
+   origem e de destino, gravam numa única unidade de trabalho.
+
+A confirmação mostra quantas parcelas e quanto vão para a fatura e o total dela antes → depois
+(`buildInstallmentAdvance`), conforme [perfis §5.3](perfis.md#53-confirmações-dizem-o-que-muda).
+Ver [decisões](../decisoes.md) ([ADR 91](../decisoes.md#adr-91)).
+
+Testes: [`installmentAdvance.test.ts`](../../../packages/core/test/services/installmentAdvance.test.ts)
+(núcleo), [`installmentAdvance.test.ts`](../../../packages/client/test/installmentAdvance.test.ts)
+(`client`).
 
 ## 3. Pagamento da fatura
 
@@ -217,7 +254,7 @@ os estornos do cartão não aparecem um a um — cada fatura que pesa no mês vi
    líquida dele);
 5. a compra de um cartão cuja conta pagadora não está entre as contas do perfil continua uma a
    uma, para o gasto não sumir;
-6. **com qualquer filtro** (busca, conta ou cartão, categoria, tag, situação), quem filtra procura
+6. **com qualquer filtro** (busca, conta ou cartão, categoria, tag, situação, recorrência), quem filtra procura
    um item, e as compras voltam uma a uma.
 
 As faturas da linha vêm de `statements.profileInvoices`, que usa a mesma consulta do extrato
@@ -255,11 +292,13 @@ Testes: "excluir cartão em cadeia" em
   para pagá-lo.
 - **Fatura:** valor a pagar (em módulo), situação, fechamento, vencimento com a nota de onde a
   fatura pesa, limite usado, lançamentos (editáveis pela própria fatura), próximas faturas e as
-  ações pagar, parcial e reabrir. Uma fatura de outro mês que não o de referência mostra um aviso
+  ações pagar, parcial, adiantar parcelas e reabrir. Em aberto, "Adiantar parcelas" abre a lista
+  das compras parceladas com uma caixa por parcela futura ([§2.5](#25-adiantar-parcelas)); paga,
+  só reabrir. Uma fatura de outro mês que não o de referência mostra um aviso
   com o link para a do mês.
 - **Ações do cartão:** editar, usar como padrão, desativar/reativar e excluir.
 
-Testes de tela: [`cards.spec.ts`](../../../apps/desktop/e2e/cards.spec.ts),
+Testes de tela (inclusive adiantar parcelas): [`cards.spec.ts`](../../../apps/desktop/e2e/cards.spec.ts),
 [`cards.test.tsx`](../../../apps/mobile/test/cards.test.tsx).
 
 ## 8. Limitações conhecidas
@@ -275,3 +314,10 @@ Testes de tela: [`cards.spec.ts`](../../../apps/desktop/e2e/cards.spec.ts),
   ([§3.2](#32-o-dia-do-pagamento)).
 - **Fatura credora:** o crédito de uma fatura credora não abate outra fatura nem libera limite
   de outro mês ([§2.3](#23-total-e-valor-a-pagar)). Ele fica parado na própria fatura.
+- **Parcela adiantada mantém a data:** a parcela adiantada continua com a data dela
+  ([§2.5](#25-adiantar-parcelas)). Onde o mês vem da data, e não da fatura — Transações com
+  filtro e relatórios personalizados pela data de vencimento —, ela aparece no mês original.
+- **Trocar a fatura numa edição de série desfaz o adiantamento:** editar uma parcela em "esta e as
+  futuras" ou "todas" trocando a fatura dela recoloca as outras pelo deslocamento da série
+  ([recorrências §2.3](recorrencias.md#23-parcelas-no-cartão)), e as adiantadas voltam à fatura
+  regular delas. Editar outros campos da série não as move.

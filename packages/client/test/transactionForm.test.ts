@@ -58,6 +58,7 @@ function purchase(overrides: Partial<TransactionResponse> = {}): TransactionResp
         goalWithdrawal: false,
         recurrenceId: null,
         occurrence: null,
+        partialOfId: null,
         name: 'Estorno Uber',
         description: null,
         value: brl(-23.9),
@@ -119,7 +120,7 @@ describe('formulário de lançamento (transacoes §5)', () => {
     it('transferência exige a conta de destino; trocar o tipo de volta descarta o destino', () => {
         const missing = readTransactionForm(filled({ type: 'transference' }), CREATE);
         expect(missing).toEqual({ ok: false, errors: { destinationAccountId: 'Escolha a conta de destino.' } });
-        const transfer = readTransactionForm(filled({ type: 'investment', destinationAccountId: TESOURO }), CREATE);
+        const transfer = readTransactionForm(filled({ type: 'transference', destinationAccountId: TESOURO }), CREATE);
         expect(transfer.ok && transfer.submission.input.destinationAccountId).toBe(TESOURO);
         const expense = readTransactionForm(filled({ type: 'expense', destinationAccountId: TESOURO }), CREATE);
         expect(expense.ok && expense.submission.input.destinationAccountId).toBeNull();
@@ -140,7 +141,7 @@ describe('formulário de lançamento (transacoes §5)', () => {
         expect(income.ok && income.submission.input.goalId).toBe(goal);
         const transfer = readTransactionForm(filled({ type: 'transference', destinationAccountId: TESOURO, goalId: goal }), CREATE);
         expect(transfer.ok && transfer.submission.input.goalId).toBe(goal);
-        for (const type of ['expense', 'investment'] as const) {
+        for (const type of ['expense'] as const) {
             const other = readTransactionForm(filled({ type, destinationAccountId: TESOURO, goalId: goal }), CREATE);
             expect(other.ok && other.submission.input.goalId).toBeNull();
         }
@@ -243,9 +244,8 @@ describe('formulário de lançamento (transacoes §5)', () => {
         expect(contributionProfileId({ type: 'income', profileId: business, destinationAccountId: '' }, profiles, [])).toBe(business);
         expect(contributionProfileId({ type: 'income', profileId: PROFILE, destinationAccountId: '' }, profiles, otherAccounts)).toBeNull();
         expect(contributionProfileId({ type: 'transference', profileId: PROFILE, destinationAccountId: pj }, profiles, otherAccounts)).toBe(business);
-        // Para uma conta do próprio perfil a transferência é interna; investimento e despesa nunca são aporte.
+        // Para uma conta do próprio perfil a transferência é interna; despesa nunca é aporte.
         expect(contributionProfileId({ type: 'transference', profileId: PROFILE, destinationAccountId: TESOURO }, profiles, otherAccounts)).toBeNull();
-        expect(contributionProfileId({ type: 'investment', profileId: PROFILE, destinationAccountId: pj }, profiles, otherAccounts)).toBeNull();
         expect(contributionProfileId({ type: 'expense', profileId: business, destinationAccountId: '' }, profiles, otherAccounts)).toBeNull();
     });
 

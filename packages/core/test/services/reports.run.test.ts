@@ -366,7 +366,7 @@ describe('execução do relatório — janela e formato', () => {
 
     it('sem nenhuma transação no filtro, a grade vem vazia e o total zerado', async () => {
         const s = await scene();
-        const result = await preview(s.world, s.profileId, october('due', { types: ['investment'] }), BY_SUBCATEGORY);
+        const result = await preview(s.world, s.profileId, october('due', { types: ['transference'] }), BY_SUBCATEGORY);
         expect(result.rows).toEqual([]);
         expect(result.total).toEqual({ total: { amount: 0, currency: 'BRL' }, count: 0 });
     });

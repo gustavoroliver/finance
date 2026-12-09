@@ -19,7 +19,7 @@ export interface AccountDeletionImpactResponse {
     readonly invoices: number;
     /** Lançamentos das faturas dos cartões que a conta paga. */
     readonly cardTransactions: number;
-    /** Transferências e investimentos de outras contas que chegam a esta. */
+    /** Transferências de outras contas que chegam a esta. */
     readonly incomingTransfers: number;
     /** Séries que param de emitir junto com a conta (banco-de-dados §4.12). */
     readonly recurrences: number;

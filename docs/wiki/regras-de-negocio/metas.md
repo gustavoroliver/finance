@@ -67,7 +67,7 @@ Testes: [`goalFunding.test.ts`](../../../packages/core/test/services/goalFunding
 
 ### 3.1 Só receitas e transferências
 
-Regra 13. Só **receita** e **transferência** podem ser vinculadas a uma meta (`goal-requires-saving-type`, nos invariantes da `Transaction`, valendo para as ocorrências das séries). Despesa é gasto; o investimento já tem destino próprio; nenhum dos dois junta dinheiro para a meta.
+Regra 13. Só **receita** e **transferência** podem ser vinculadas a uma meta (`goal-requires-saving-type`, nos invariantes da `Transaction`, valendo para as ocorrências das séries). Despesa é gasto e não junta dinheiro para a meta.
 
 A regra é a função `feedsGoal` em [`TransactionType.ts`](../../../packages/core/src/domain/transaction/TransactionType.ts), exportada para que o formulário mostre o campo "Meta" pela mesma regra que o núcleo aplica. No formulário ([`transactionForm.ts`](../../../packages/client/src/forms/transactionForm.ts)), trocar o tipo para um que não alimenta meta descarta a meta escolhida.
 

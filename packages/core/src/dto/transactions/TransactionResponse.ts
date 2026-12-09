@@ -26,6 +26,8 @@ export interface TransactionResponse {
     readonly recurrenceId: string | null;
     /** Número da ocorrência na série (a 1ª é 1); `null` num lançamento avulso. */
     readonly occurrence: number | null;
+    /** Lançamento de que este é a parte paga (transacoes §2.4); `null` fora disso. */
+    readonly partialOfId: string | null;
     readonly name: string;
     readonly description: string | null;
     readonly value: MoneyResponse;
@@ -67,6 +69,7 @@ export function toTransactionResponse(transaction: Transaction): TransactionResp
         goalWithdrawal: transaction.goalWithdrawal,
         recurrenceId: transaction.recurrenceId,
         occurrence: transaction.occurrence,
+        partialOfId: transaction.partialOfId,
         name: transaction.name,
         description: transaction.description,
         value: toMoneyResponse(transaction.value),

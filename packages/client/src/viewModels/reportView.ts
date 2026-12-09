@@ -33,7 +33,7 @@ const FLOW_GROUP_LABELS: Readonly<Record<ReportFlowGroup, string>> = { in: 'Entr
  * @return O tipo, quando a chave é um deles.
  */
 function asTransactionType(value: string): TransactionType | null {
-    return value === 'income' || value === 'expense' || value === 'transference' || value === 'investment' ? value : null;
+    return value === 'income' || value === 'expense' || value === 'transference' ? value : null;
 }
 
 /**

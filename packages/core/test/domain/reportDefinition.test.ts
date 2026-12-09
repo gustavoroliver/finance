@@ -146,9 +146,9 @@ describe('montagem do resultado (relatorios §5)', () => {
     });
 
     it('tipo, situação e recorrência seguem a ordem do domínio, não a do valor', () => {
-        const types = [row(['investment'], 1000), row(['expense'], 10), row(['income'], 5)];
+        const types = [row(['transference'], 1000), row(['expense'], 10), row(['income'], 5)];
         const byType = buildReportResult(layout({ primary: 'type' }), window, aggregation({ cells: types, primaryTotals: types }), BRL);
-        expect(byType.rows.map((line) => line.group.key)).toEqual(['income', 'expense', 'investment']);
+        expect(byType.rows.map((line) => line.group.key)).toEqual(['income', 'expense', 'transference']);
         const status = [row(['open'], 1000), row(['paid'], 10)];
         const byStatus = buildReportResult(layout({ primary: 'status' }), window, aggregation({ cells: status, primaryTotals: status }), BRL);
         expect(byStatus.rows.map((line) => line.group.key)).toEqual(['paid', 'open']);

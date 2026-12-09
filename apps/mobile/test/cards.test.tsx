@@ -147,6 +147,34 @@ describe('Cartões (cartoes-e-faturas §7)', () => {
         expect(invoice.amountDue.amount).toBeCloseTo(387.32, 2);
     });
 
+    it('adianta a parcela marcada de uma compra parcelada para a fatura mostrada (cartoes-e-faturas §2.5)', async () => {
+        const { core, s } = await openNovemberInvoice();
+        // Cadeira de R$ 300,00 em 3x, de 06/10: cai em novembro, dezembro e janeiro.
+        await ok(core, 'transactions.create', {
+            profileId: s.profileId,
+            subCategoryId: s.subCategoryId,
+            type: 'expense',
+            source: { kind: 'creditCard', creditCardId: s.creditCardId },
+            name: 'Cadeira',
+            value: 300,
+            dueDate: '2026-10-06',
+            repeat: { kind: 'installments', frequency: 'monthly', installments: 3, valueType: 'total' },
+        });
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Adiantar parcelas' }));
+        const last = await within(lastSheet()).findByRole('checkbox', { name: 'Parcela 3/3 de Cadeira, fatura de jan/2027, R$ 100,00' });
+        expect(within(lastSheet()).getByRole('button', { name: 'Adiantar parcelas' })).toBeDisabled();
+        await fireEvent.press(last);
+        expect(within(lastSheet()).getByText('1 parcela (R$ 100,00) vai para a fatura de nov/2026.')).toBeOnTheScreen();
+        await fireEvent.press(within(lastSheet()).getByRole('button', { name: 'Adiantar 1 parcela' }));
+
+        await waitFor(() => {
+            expect(screen.queryAllByTestId('bottom-sheet')).toHaveLength(0);
+        });
+        // Supermercado + a 1ª e a 3ª parcela da cadeira.
+        expect((await novemberInvoice(core, s)).amountDue.amount).toBeCloseTo(687.32, 2);
+    });
+
     it('cria um cartão pelo + com a conta pagadora sugerida e abre a fatura dele', async () => {
         const { core, s, app } = await openApp(NOVEMBER, '/cards');
         await screen.findByRole('button', { name: /^Roxinho, / });

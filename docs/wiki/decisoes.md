@@ -116,6 +116,10 @@ substituída ganha o status "substituída por §M" em vez de ser apagada ou renu
 - [88. Distribuição por sócio divide os aportes de todos os períodos](#adr-88)
 - [89. Relatórios personalizados usam a data da própria transação, escolhida na definição](#adr-89)
 - [90. Modelo de mapeamento da importação nas preferências do aparelho](#adr-90)
+- [91. Adiantar parcelas troca a fatura das parcelas marcadas, sem desconto](#adr-91)
+- [92. Sem tipo "investimento": guardar é transferir](#adr-92)
+- [93. Pagamento parcial de lançamento divide a transação](#adr-93)
+- [94. A lista de Transações do mês segue a data de caixa](#adr-94)
 
 <a id="adr-1"></a>
 
@@ -1108,3 +1112,43 @@ substituída ganha o status "substituída por §M" em vez de ser apagada ou renu
 - **Decisão:** os modelos ficam no `preferences.json` do desktop (até 30, validados no processo principal), reconhecidos pelos cabeçalhos do arquivo em qualquer ordem.
 - **Alternativas descartadas:** guardar no banco (não é dado financeiro e seria replicado pela sincronização para aparelhos que nem importam).
 - **Consequências:** o modelo não acompanha o usuário em outro computador. Reabriria a decisão a importação em mais de um aparelho.
+
+<a id="adr-91"></a>
+
+## 91. Adiantar parcelas troca a fatura das parcelas marcadas, sem desconto
+
+- **Status:** vigente
+- **Contexto:** o banco antecipa parcelas de compras parceladas, que passam a ser cobradas na fatura atual; o app precisava refletir isso sem editar parcela por parcela.
+- **Decisão:** `invoices.advanceInstallments` muda só a fatura das parcelas que o usuário marca, de faturas em aberto depois da mostrada para ela, em aberto; data, valor, número da parcela e deslocamento de fatura da série ficam como estão. Sem desconto: o desconto de juros é um estorno à parte. Uma parcela que deixou de ser adiantável recusa a operação inteira.
+- **Alternativas descartadas:** escolher só a quantidade e adiantar sempre as últimas (ou as próximas), porque bancos diferentes antecipam parcelas diferentes; aplicar o desconto no valor das parcelas, porque a série deixaria de somar o total da compra e o desconto não seria visto na fatura; mudar a data das parcelas para o mês da fatura, porque a parcela 11/12 continua sendo a 11/12 e mudar a data a trocaria de posição no calendário da série; aceitar fatura de destino paga e reabri-la, porque o pagamento sumiria do extrato sem o usuário pedir.
+- **Consequências:** onde o mês vem da data (Transações com filtro, relatórios pela data de vencimento), a parcela adiantada aparece no mês original; trocar a fatura numa edição de série recoloca as adiantadas pelo deslocamento. Reabriria a decisão a necessidade de registrar o desconto do banco junto com o adiantamento.
+
+<a id="adr-92"></a>
+
+## 92. Sem tipo "investimento": guardar é transferir
+
+- **Status:** vigente
+- **Contexto:** o tipo de transação "investimento" levava dinheiro de uma conta a outra do mesmo perfil, como a transferência, mas não cruzava perfis nem alimentava metas. Para o usuário, eram dois botões para o mesmo movimento, e escolher o "errado" só tirava possibilidades.
+- **Decisão:** o tipo sai do domínio, das rotas, das telas e dos relatórios. A migration `0010` converte as transações, os modelos de recorrência e os filtros de relatório salvos com o tipo 4 para transferência (3). O `CHECK` das colunas de tipo continua aceitando 4, porque o SQLite só muda um `CHECK` recriando a tabela; o núcleo recusa o código. A conta de investimentos continua.
+- **Alternativas descartadas:** manter o tipo só como rótulo, porque deixaria a mesma regra em dois tipos; recriar `transactions` e `recurrences` para apertar o `CHECK`, porque mexe em chaves estrangeiras, índices e triggers da sincronização por um valor que o núcleo já recusa.
+- **Consequências:** guardar numa conta de investimentos é uma transferência, que agora também pode alimentar uma meta. Os relatórios agrupados por tipo passam a somar os antigos investimentos em "Transferência".
+
+<a id="adr-93"></a>
+
+## 93. Pagamento parcial de lançamento divide a transação
+
+- **Status:** vigente
+- **Contexto:** receitas, despesas e transferências de conta às vezes são pagas ou recebidas em partes, e a transação só conhecia dois estados (paga ou em aberto, pela data de pagamento).
+- **Decisão:** `transactions.payPartially` divide o lançamento em aberto: a parte paga vira uma transação nova, já paga na data informada, com o mesmo conteúdo e o vínculo `partial_of_id`; o original fica com o restante e os encargos, em aberto. Só em lançamento de conta; o valor fica abaixo do total. Excluir a parte paga devolve o valor ao original quando ele ainda está pendente.
+- **Alternativas descartadas:** um "valor pago" na transação ou uma tabela de pagamentos, porque cada lançamento passaria a ter mais de uma data de caixa e todo cálculo de saldo, extrato, relatório e a sincronização ganhariam um caso especial (o mesmo motivo do [ADR 59](#adr-59)); dividir sem guardar o vínculo, porque a lista não saberia marcar a parte paga e a exclusão não teria a quem devolver o valor.
+- **Consequências:** a parte paga é uma transação comum: edita, move e soma como qualquer outra, e fica fora da série do original. Uma edição de série que mude o valor regrava o do restante. O total original só se recompõe somando as partes.
+
+<a id="adr-94"></a>
+
+## 94. A lista de Transações do mês segue a data de caixa
+
+- **Status:** vigente
+- **Contexto:** a lista de Transações filtrava os lançamentos de conta pelo vencimento, enquanto o extrato usa a data de caixa. A conta que vence em dezembro e é paga em novembro aparecia em dezembro na lista e em novembro no extrato, e o resultado do mês na lista não batia com o dinheiro que de fato saiu.
+- **Decisão:** `transactions.listByPeriod` filtra o lançamento de conta pela data de caixa (`COALESCE(payment_date, due_date)`, a mesma de `Transaction.cashDate`); a linha mostra, ordena e agrupa por dia por essa data. A compra no cartão segue pelo vencimento, porque o mês dela é o da fatura.
+- **Alternativas descartadas:** manter o vencimento e só exibir a data de pagamento, porque o lançamento continuaria somando no mês errado; um seletor "por vencimento / por pagamento", porque criaria duas respostas para o mesmo resultado do mês.
+- **Consequências:** marcar pago em outro mês move o lançamento de mês na lista, como já fazia no extrato; a parte paga de um pagamento parcial entra no mês do pagamento, separada do restante. A consulta deixa de usar o índice de `due_date`, o que não pesa no volume de um perfil.

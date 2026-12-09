@@ -1,12 +1,15 @@
 import {
+    formatTransactionRecurrenceKind,
     formatTransactionSituation,
     NO_TRANSACTION_FILTERS,
+    TRANSACTION_RECURRENCE_KINDS,
     TRANSACTION_SITUATIONS,
     useAccounts,
     useCategoryTree,
     useCreditCards,
     useTags,
     type TransactionFilters,
+    type TransactionRecurrenceKind,
     type TransactionSituation,
 } from '@finance/client';
 import type { ReactNode } from 'react';
@@ -22,7 +25,7 @@ const ALL = 'all';
  * @return Quantos filtros estão escolhidos (a busca fica de fora: tem campo próprio).
  */
 export function countActiveFilters(filters: TransactionFilters): number {
-    return [filters.container, filters.category, filters.tagId, filters.situation].filter((value) => value !== null).length;
+    return [filters.container, filters.category, filters.tagId, filters.situation, filters.recurrence].filter((value) => value !== null).length;
 }
 
 /**
@@ -84,8 +87,16 @@ function parseSituation(value: string): TransactionSituation | null {
 }
 
 /**
+ * @param value Valor escolhido na lista.
+ * @return O tipo de recorrência escolhido, ou `null` para "Todas".
+ */
+function parseRecurrence(value: string): TransactionRecurrenceKind | null {
+    return TRANSACTION_RECURRENCE_KINDS.find((kind) => kind === value) ?? null;
+}
+
+/**
  * Filtros de Transações numa folha inferior (transacoes §8.3): conta ou cartão,
- * categoria ou subcategoria, tag e situação — os mesmos do desktop, aplicados pelo mesmo
+ * categoria ou subcategoria, tag, situação e recorrência — os mesmos do desktop, aplicados pelo mesmo
  * `buildTransactionTable`. Cada escolha muda a lista na hora; "Limpar filtros" volta a tudo, e a
  * busca, que tem campo próprio na tela, fica como está.
  *
@@ -126,6 +137,8 @@ export function TransactionFiltersSheet(props: {
     const tagOptions: SelectOption<string>[] = [{ value: ALL, label: 'Todas as tags' }, ...(tags.data ?? []).map((tag) => ({ value: tag.id, label: tag.name }))];
     const situations: SelectOption<string>[] = [{ value: ALL, label: 'Todas as situações' }, ...TRANSACTION_SITUATIONS.map((situation) => ({ value: situation, label: formatTransactionSituation(situation) }))];
 
+    const recurrenceKinds: SelectOption<string>[] = [{ value: ALL, label: 'Todas as recorrências' }, ...TRANSACTION_RECURRENCE_KINDS.map((kind) => ({ value: kind, label: formatTransactionRecurrenceKind(kind) }))];
+
     return (
         <Sheet open={open} onClose={onClose} title="Filtros">
             <SelectField
@@ -158,6 +171,14 @@ export function TransactionFiltersSheet(props: {
                 value={filters.situation ?? ALL}
                 onChange={(value) => {
                     onChange({ ...filters, situation: parseSituation(value) });
+                }}
+            />
+            <SelectField
+                label="Recorrência"
+                options={recurrenceKinds}
+                value={filters.recurrence ?? ALL}
+                onChange={(value) => {
+                    onChange({ ...filters, recurrence: parseRecurrence(value) });
                 }}
             />
             <Button

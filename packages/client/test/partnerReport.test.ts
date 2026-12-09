@@ -124,6 +124,7 @@ function transaction(overrides: Partial<TransactionResponse> & Pick<TransactionR
     return {
         recurrenceId: null,
         occurrence: null,
+        partialOfId: null,
         subCategoryId: 'servicos',
         destinationAccountId: null,
         partnerId: null,

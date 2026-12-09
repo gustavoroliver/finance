@@ -80,15 +80,16 @@ test('calendário: lançamentos por dia, atraso, marcar pago e saldo do dia', as
             await page.screenshot({ path: `${process.env['FINANCE_E2E_SCREENSHOTS']}/calendar-balance.png`, fullPage: true });
         }
 
-        // O painel do dia paga o atrasado com as ações da listagem de movimentos.
+        // O painel do dia paga o atrasado com as ações da listagem de movimentos. Pago hoje, ele
+        // sai do mês anterior: a lista do mês segue a data de caixa (transacoes §8.1).
         await rentDay.dispatchEvent('click');
         const panel = page.getByRole('complementary', { name: 'Lançamentos do dia' });
         await expect(panel).toContainText('Aluguel');
         await expect(panel).toContainText('Atrasado');
         await panel.getByRole('button', { name: 'Marcar pago' }).dispatchEvent('click');
         await expect(kpi(page, 'Atrasados')).toContainText('Nenhum');
-        await expect(panel).toContainText('Pago');
-        await expect(panel.getByRole('button', { name: 'Marcar pago' })).toHaveCount(0);
+        await expect(panel).not.toContainText('Aluguel');
+        await expect(kpi(page, 'Despesas no mês')).toContainText('R$ 0,00 pago · R$ 0,00 a pagar');
     } finally {
         await app.close();
         removeUserData(userData);

@@ -1,4 +1,4 @@
-import { TRANSACTION_SITUATIONS, type TransactionFilters, type TransactionSituation } from '@finance/client';
+import { TRANSACTION_RECURRENCE_KINDS, TRANSACTION_SITUATIONS, type TransactionFilters, type TransactionRecurrenceKind, type TransactionSituation } from '@finance/client';
 import { z } from 'zod';
 
 /*
@@ -18,13 +18,15 @@ export interface TransactionsSearch {
     readonly subCategory?: string;
     readonly tag?: string;
     readonly situation?: TransactionSituation;
+    readonly recurrence?: TransactionRecurrenceKind;
 }
 
 /** Os parâmetros que a tela escreve; a troca dos filtros substitui todos de uma vez. */
-const FILTER_KEYS = ['q', 'account', 'card', 'category', 'subCategory', 'tag', 'situation'] as const satisfies readonly (keyof TransactionsSearch)[];
+const FILTER_KEYS = ['q', 'account', 'card', 'category', 'subCategory', 'tag', 'situation', 'recurrence'] as const satisfies readonly (keyof TransactionsSearch)[];
 
 const idSchema = z.uuid();
 const situationSchema = z.enum(TRANSACTION_SITUATIONS);
+const recurrenceSchema = z.enum(TRANSACTION_RECURRENCE_KINDS);
 
 /**
  * Valida a busca da URL. Cada parâmetro inválido é descartado sozinho, como em Cartões: um link
@@ -36,6 +38,7 @@ const situationSchema = z.enum(TRANSACTION_SITUATIONS);
 export function parseTransactionsSearch(search: Readonly<Record<string, unknown>>): TransactionsSearch {
     const q = typeof search['q'] === 'string' && search['q'].trim() !== '' ? search['q'] : undefined;
     const situation = situationSchema.safeParse(search['situation']);
+    const recurrence = recurrenceSchema.safeParse(search['recurrence']);
     return withoutEmpty({
         q,
         account: validId(search['account']),
@@ -44,6 +47,7 @@ export function parseTransactionsSearch(search: Readonly<Record<string, unknown>
         subCategory: validId(search['subCategory']),
         tag: validId(search['tag']),
         situation: situation.success ? situation.data : undefined,
+        recurrence: recurrence.success ? recurrence.data : undefined,
     });
 }
 
@@ -77,6 +81,7 @@ export function filtersFromSearch(search: TransactionsSearch): TransactionFilter
                   : null,
         tagId: search.tag ?? null,
         situation: search.situation ?? null,
+        recurrence: search.recurrence ?? null,
         search: search.q ?? '',
     };
 }
@@ -95,6 +100,7 @@ export function searchFromFilters(filters: TransactionFilters): TransactionsSear
         subCategory: category?.kind === 'subCategory' ? category.subCategoryId : undefined,
         tag: filters.tagId ?? undefined,
         situation: filters.situation ?? undefined,
+        recurrence: filters.recurrence ?? undefined,
     });
 }
 
@@ -190,5 +196,6 @@ function withoutEmpty(draft: SearchDraft): TransactionsSearch {
         ...(draft.subCategory === undefined ? {} : { subCategory: draft.subCategory }),
         ...(draft.tag === undefined ? {} : { tag: draft.tag }),
         ...(draft.situation === undefined ? {} : { situation: draft.situation }),
+        ...(draft.recurrence === undefined ? {} : { recurrence: draft.recurrence }),
     };
 }

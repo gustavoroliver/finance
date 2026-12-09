@@ -9,6 +9,7 @@ import type { CreditCardResponse } from '../dto/creditCards/CreditCardResponse.t
 import type { AccountDeletionImpactResponse, CreditCardDeletionImpactResponse } from '../dto/deletion/DeletionImpactResponse.ts';
 import type { ImportResponse } from '../dto/imports/ImportResponse.ts';
 import type { IntegrityReportResponse } from '../dto/integrity/IntegrityReportResponse.ts';
+import type { InstallmentAdvanceResponse } from '../dto/invoices/InstallmentAdvanceResponse.ts';
 import type { InvoiceCycleResponse } from '../dto/invoices/InvoiceCycleResponse.ts';
 import type { InvoiceDetailResponse } from '../dto/invoices/InvoiceDetailResponse.ts';
 import type { InvoiceResponse } from '../dto/invoices/InvoiceResponse.ts';
@@ -47,7 +48,14 @@ import type {
 } from '../requests/categoryRequests.ts';
 import type { createCreditCardRequest, creditCardIdRequest, listCreditCardsRequest, updateCreditCardRequest } from '../requests/creditCardRequests.ts';
 import type { verifyBalancesRequest } from '../requests/integrityRequests.ts';
-import type { invoiceIdRequest, listInvoicesByCardRequest, payInvoiceRequest, suggestInvoiceRequest } from '../requests/invoiceRequests.ts';
+import type {
+    advanceableInstallmentsRequest,
+    advanceInstallmentsRequest,
+    invoiceIdRequest,
+    listInvoicesByCardRequest,
+    payInvoiceRequest,
+    suggestInvoiceRequest,
+} from '../requests/invoiceRequests.ts';
 import type { startOnboardingRequest } from '../requests/onboardingRequests.ts';
 import type { createProfileRequest, listProfilesRequest, setDefaultAccountRequest, setDefaultCreditCardRequest, updateProfileRequest } from '../requests/profileRequests.ts';
 import type { createNoteRequest, listNotesRequest, noteIdRequest, rewriteNoteRequest } from '../requests/noteRequests.ts';
@@ -79,6 +87,7 @@ import type {
     deleteTransactionRequest,
     listTransactionsRequest,
     nameSuggestionsRequest,
+    payPartiallyRequest,
     setPaidRequest,
     setPartnerRequest,
     transactionIdRequest,
@@ -146,6 +155,7 @@ export interface CoreRoutes {
     'transactions.listByPeriod': { input: z.input<typeof listTransactionsRequest>; output: readonly TransactionResponse[] };
     'transactions.nameSuggestions': { input: z.input<typeof nameSuggestionsRequest>; output: readonly TransactionNameSuggestionResponse[] };
     'transactions.setPaid': { input: z.input<typeof setPaidRequest>; output: TransactionResponse };
+    'transactions.payPartially': { input: z.input<typeof payPartiallyRequest>; output: TransactionResponse };
     'transactions.setPartner': { input: z.input<typeof setPartnerRequest>; output: TransactionResponse };
     'recurrences.list': { input: z.input<typeof listRecurrencesRequest>; output: readonly RecurrenceResponse[] };
     'recurrences.occurrences': { input: z.input<typeof recurrenceIdRequest>; output: readonly TransactionResponse[] };
@@ -163,6 +173,8 @@ export interface CoreRoutes {
     'invoices.listByCard': { input: z.input<typeof listInvoicesByCardRequest>; output: readonly InvoiceCycleResponse[] };
     'invoices.pay': { input: z.input<typeof payInvoiceRequest>; output: InvoiceResponse };
     'invoices.reopen': { input: z.input<typeof invoiceIdRequest>; output: InvoiceResponse };
+    'invoices.advanceableInstallments': { input: z.input<typeof advanceableInstallmentsRequest>; output: InstallmentAdvanceResponse };
+    'invoices.advanceInstallments': { input: z.input<typeof advanceInstallmentsRequest>; output: InvoiceResponse };
     'integrity.verifyBalances': { input: z.input<typeof verifyBalancesRequest>; output: IntegrityReportResponse };
     'reports.list': { input: z.input<typeof listReportsRequest>; output: readonly ReportDefinitionResponse[] };
     'reports.get': { input: z.input<typeof reportIdRequest>; output: ReportDefinitionResponse };

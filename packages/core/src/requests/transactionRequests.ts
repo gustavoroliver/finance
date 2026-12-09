@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AccountId, CreditCardId, GoalId, PartnerId, ProfileId, SubCategoryId, TagId, TransactionId } from '../domain/shared/ids.ts';
 import type { CreateTransactionCommand, TransactionInput, UpdateTransactionCommand } from '../services/transaction/TransactionCommands.ts';
 import { RECURRENCE_FREQUENCIES } from '../domain/recurrence/RecurrenceSchedule.ts';
+import { TRANSACTION_TYPES } from '../domain/transaction/TransactionType.ts';
 import { currencyCodeField, localDateField, moneyField, parsedText, yearMonthField } from './fields.ts';
 
 const accountSourceSchema = z.strictObject({ kind: z.literal('account'), accountId: parsedText(AccountId) });
@@ -55,7 +56,7 @@ export const editScopeField = z.enum(['single', 'future', 'all']);
  * envie só o essencial (transacoes §5.1).
  */
 const contentShape = {
-    type: z.enum(['income', 'expense', 'transference', 'investment']),
+    type: z.enum(TRANSACTION_TYPES),
     source: sourceSchema,
     subCategoryId: parsedText(SubCategoryId),
     destinationAccountId: parsedText(AccountId).nullable().default(null),
@@ -160,6 +161,13 @@ export const listTransactionsRequest = z.strictObject({ profileId: parsedText(Pr
 export const nameSuggestionsRequest = z.strictObject({ profileId: parsedText(ProfileId) });
 
 export const setPaidRequest = z.strictObject({ id: parsedText(TransactionId), paid: z.boolean() });
+
+/**
+ * Pagamento de uma parte do lançamento (transacoes §2.4). O valor vem positivo, como no
+ * formulário: o núcleo aplica o sinal do lançamento, para que a devolução também possa ser paga
+ * em parte. Se o valor fica abaixo do total é regra do lançamento gravado, conferida no domínio.
+ */
+export const payPartiallyRequest = z.strictObject({ id: parsedText(TransactionId), amount: moneyField.positive(), paymentDate: localDateField });
 
 /** `null` tira a atribuição: o lançamento volta para a lista "sem sócio" do relatório. */
 export const setPartnerRequest = z.strictObject({ id: parsedText(TransactionId), partnerId: parsedText(PartnerId).nullable() });

@@ -30,15 +30,17 @@ export function formatFrequency(frequency: RecurrenceFrequency, capitalized = fa
 
 /**
  * Coluna "Rec." da tabela (recorrencias §3.3): "3/12" numa parcela, "Fixa" numa série
- * fixa, nada num lançamento avulso.
+ * fixa, nada num lançamento avulso. A parte paga de um lançamento (transacoes §2.4) mostra
+ * "Parcial": ela tem o nome e o vencimento do original e, sem a etiqueta, pareceria um lançamento
+ * repetido na lista.
  *
  * @param transaction Lançamento.
  * @param recurrence Série dele, quando há; ausente enquanto a lista de séries carrega.
- * @return O texto da coluna, ou `null` sem série.
+ * @return O texto da coluna, ou `null` num lançamento avulso que não é parte paga.
  */
-export function formatRecurrenceTag(transaction: Pick<TransactionResponse, 'recurrenceId' | 'occurrence'>, recurrence: RecurrenceResponse | undefined): string | null {
+export function formatRecurrenceTag(transaction: Pick<TransactionResponse, 'recurrenceId' | 'occurrence' | 'partialOfId'>, recurrence: RecurrenceResponse | undefined): string | null {
     if (transaction.recurrenceId === null) {
-        return null;
+        return transaction.partialOfId === null ? null : 'Parcial';
     }
     if (recurrence?.kind === 'installments' && recurrence.installments !== null && transaction.occurrence !== null) {
         return `${String(transaction.occurrence)}/${String(recurrence.installments)}`;

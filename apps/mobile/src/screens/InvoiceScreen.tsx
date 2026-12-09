@@ -23,7 +23,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { CreditCardDeletionSheet } from '../cards/CreditCardDeletionSheet.tsx';
 import { CreditCardFormSheet } from '../cards/CreditCardFormSheet.tsx';
-import { PartialPaymentSheet, PayInvoiceSheet, ReopenInvoiceSheet, type InvoiceActionTarget } from '../cards/invoiceSheets.tsx';
+import { AdvanceInstallmentsSheet, PartialPaymentSheet, PayInvoiceSheet, ReopenInvoiceSheet, type InvoiceActionTarget } from '../cards/invoiceSheets.tsx';
 import { useActiveProfile } from '../shell/ActiveProfile.tsx';
 import { cardTransactionRoute, invoiceRoute, ROUTES } from '../shell/routes.ts';
 import { Screen } from '../shell/Screen.tsx';
@@ -37,8 +37,8 @@ import { ProgressBar } from '../ui/ProgressBar.tsx';
 import { Sheet } from '../ui/Sheet.tsx';
 import { EmptyState, LoadingState, QueryView } from '../ui/states.tsx';
 
-/** Folha aberta na fatura: ações do cartão, cadastro, exclusão ou ação sobre a fatura. */
-type InvoiceSheet = 'actions' | 'edit' | 'delete' | 'pay' | 'partial' | 'reopen';
+/** Folha aberta na fatura: ações do cartão, cadastro, exclusão ou ação sobre a fatura (pagar, parcial, reabrir, adiantar parcelas). */
+type InvoiceSheet = 'actions' | 'edit' | 'delete' | 'pay' | 'partial' | 'reopen' | 'advance';
 
 /** Cor do valor de cada tipo de linha; o sinal e o ⇄ vêm no texto. */
 const LINE_TONE: Readonly<Record<InvoiceLine['kind'], string>> = { purchase: 'text-ink', refund: 'text-in', payment: 'text-ink2' };
@@ -72,20 +72,22 @@ function useInvoicePeriod(requested: string | undefined, period: string): { read
  * vencimento, o limite usado com a barra e as ações da fatura.
  * Regra de negócio (Fatura, cartoes-e-faturas §3): em aberto, paga-se inteira ou em parte; paga,
  * só se reabre. Sem fatura no mês (nada caiu nela) não há o que pagar, e o parcial precisa de
- * valor a pagar — numa fatura zerada ou credora ele só criaria crédito. A nota do vencimento diz
- * onde a fatura pesa: em aberto, no previsto da conta pagadora; paga, no extrato do pagamento.
+ * valor a pagar — numa fatura zerada ou credora ele só criaria crédito. Adiantar parcelas
+ * (cartoes-e-faturas §2.5) vale para a fatura em aberto, mesmo sem lançamentos. A nota do
+ * vencimento diz onde a fatura pesa: em aberto, no previsto da conta pagadora; paga, no extrato
+ * do pagamento.
  *
  * @param props.creditCard Cartão, com o limite usado.
  * @param props.cycle Competência mostrada.
  * @param props.payingAccountName Conta pagadora.
- * @param props.onAction Abre pagar, pagamento parcial ou reabrir.
+ * @param props.onAction Abre pagar, pagamento parcial, reabrir ou adiantar parcelas.
  * @return O cartão do resumo.
  */
 function InvoiceSummary(props: {
     readonly creditCard: CreditCardInPeriodResponse;
     readonly cycle: InvoiceCycleResponse;
     readonly payingAccountName: string;
-    readonly onAction: (action: 'pay' | 'partial' | 'reopen') => void;
+    readonly onAction: (action: 'pay' | 'partial' | 'reopen' | 'advance') => void;
 }): ReactNode {
     const { creditCard, cycle, payingAccountName, onAction } = props;
     const { invoice } = cycle;
@@ -152,6 +154,16 @@ function InvoiceSummary(props: {
                         />
                     </View>
                 </View>
+            )}
+            {!paid && (
+                <Button
+                    label="Adiantar parcelas"
+                    variant="secondary"
+                    accessibilityHint="Traz parcelas de compras parceladas das próximas faturas para esta"
+                    onPress={() => {
+                        onAction('advance');
+                    }}
+                />
             )}
         </View>
     );
@@ -286,8 +298,8 @@ function CardActionsSheet(props: {
 }
 
 /**
- * Fatura do cartão (cartoes-e-faturas §7): o resumo com pagar, parcial
- * e reabrir, os lançamentos e as próximas faturas, com as ações do cartão no "⋯". O cartão vem da
+ * Fatura do cartão (cartoes-e-faturas §7): o resumo com pagar, parcial,
+ * adiantar parcelas e reabrir, os lançamentos e as próximas faturas, com as ações do cartão no "⋯". O cartão vem da
  * mesma consulta da lista de Cartões, já em cache; a fatura, de `invoices.listByCard` a partir da
  * competência mostrada, que traz também as próximas.
  *
@@ -444,6 +456,7 @@ export function InvoiceScreen(): ReactNode {
             )}
             {sheet === 'partial' && target !== null && <PartialPaymentSheet target={target} accounts={accountList} onClose={close} />}
             {sheet === 'reopen' && target !== null && <ReopenInvoiceSheet target={target} onClose={close} />}
+            {sheet === 'advance' && cycle !== undefined && <AdvanceInstallmentsSheet target={{ creditCardId: creditCard.id, creditCardName: creditCard.name, period: cycle.period }} onClose={close} />}
         </Screen>
     );
 }

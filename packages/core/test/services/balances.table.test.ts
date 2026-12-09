@@ -429,6 +429,24 @@ describe('Extrato pela data de pagamento', () => {
         expect(world.statementRow(accountId, '2026-04')?.projectedClosing).toEqualMoney('700');
     });
 
+    it('Regra de negócio (Transações, transacoes §8.1): a lista do mês segue a data de caixa — paga antes do vencimento, entra no mês do pagamento', async () => {
+        const { world, profileId, accountId, base } = setup(1000);
+        const source = { kind: 'account', accountId } as const;
+        const paid = await world.create(base, { source, value: 300, dueDate: '2026-12-10', paymentDate: '2026-11-25' });
+        const open = await world.create(base, { source, value: 100, dueDate: '2026-12-15' });
+
+        /**
+         * Compara só os ids, porque o teste cobra o mês em que cada lançamento cai, não o conteúdo.
+         *
+         * @param period Competência `YYYY-MM` listada.
+         * @return Os ids dos lançamentos que a lista do mês traz.
+         */
+        const ids = async (period: string): Promise<readonly string[]> => (await world.ok('transactions.listByPeriod', { profileId, period })).map((item) => item.id);
+
+        expect(await ids('2026-11')).toEqual([paid.id]);
+        expect(await ids('2026-12')).toEqual([open.id]);
+    });
+
     it('editar a data de pagamento para outro mês recalcula o extrato antigo e o novo', async () => {
         const { world, accountId, base } = setup(1000);
         const source = { kind: 'account', accountId } as const;

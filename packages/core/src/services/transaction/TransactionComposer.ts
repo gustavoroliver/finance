@@ -179,8 +179,7 @@ export class TransactionComposer {
      * Regra de negócio (Transferência entre perfis): a transferência é a única referência que
      * atravessa a separação entre perfis (banco-de-dados §3.8), porque mover dinheiro da
      * conta pessoal para a da empresa é um fato real que os dois lados precisam registrar.
-     * O resto continua preso ao perfil: um investimento só leva dinheiro a outra conta do
-     * mesmo perfil. A origem precisa ser uma conta, porque o pagamento parcial de fatura
+     * O resto continua preso ao perfil. A origem precisa ser uma conta, porque o pagamento parcial de fatura
      * (a transferência que sai de um cartão) não tem mês de caixa próprio no perfil de
      * destino. Os dois perfis precisam ter a mesma moeda, porque a transação grava um único
      * `value` e o extrato do destino o soma como está (banco-de-dados §4.13) — com moedas

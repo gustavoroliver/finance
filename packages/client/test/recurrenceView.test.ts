@@ -39,6 +39,21 @@ describe('séries na tabela e no painel (recorrencias §1)', () => {
         const tags = Object.fromEntries(table.rows.map((row) => [row.name, row.recurrenceTag]));
         expect(tags).toMatchObject({ Notebook: '3/12', Netflix: 'Fixa', Aluguel: null });
 
+        const source = { profileId: s.profileId, transactions, accounts: accounts.accounts, creditCards: creditCards.creditCards, categories, invoices: [], recurrences };
+        /**
+         * Monta a tabela só com o filtro de periodicidade, para isolar o efeito dele das outras regras.
+         *
+         * @param recurrence Periodicidade filtrada, ou `null` para todas.
+         * @return Os nomes das linhas que o filtro deixa na tabela.
+         */
+        const names = (recurrence: (typeof NO_TRANSACTION_FILTERS)['recurrence']): readonly string[] =>
+            buildTransactionTable(source, { ...NO_TRANSACTION_FILTERS, recurrence }).rows.map((row) => row.name);
+        expect(names('installments')).toEqual(['Notebook']);
+        expect(names('fixed')).toEqual(['Netflix']);
+        expect(names('single')).toContain('Aluguel');
+        expect(names('single')).not.toContain('Notebook');
+        expect(names('single')).not.toContain('Netflix');
+
         const third = transactions.find((transaction) => transaction.name === 'Notebook');
         const series = recurrences.find((recurrence) => recurrence.id === notebook.recurrenceId);
         if (third === undefined || series === undefined) {
@@ -46,7 +61,10 @@ describe('séries na tabela e no painel (recorrencias §1)', () => {
         }
         expect(describeOccurrence(third, series)).toBe('parcela 3 de 12 (valor total R$ 4.800,00)');
         expect(describeOccurrence({ occurrence: 1 }, { ...series, kind: 'fixed', installments: null, endAt: '2026-12-31', frequency: 'weekly' })).toBe('fixa semanal até 31/12/2026');
-        expect(formatRecurrenceTag({ recurrenceId: 'x', occurrence: 2 }, undefined)).toBe('Rec.');
+        expect(formatRecurrenceTag({ recurrenceId: 'x', occurrence: 2, partialOfId: null }, undefined)).toBe('Rec.');
+        // A parte paga de um lançamento não tem série, mas não pode parecer um lançamento repetido (transacoes §2.4).
+        expect(formatRecurrenceTag({ recurrenceId: null, occurrence: null, partialOfId: 'x' }, undefined)).toBe('Parcial');
+        expect(formatRecurrenceTag({ recurrenceId: null, occurrence: null, partialOfId: null }, undefined)).toBeNull();
     });
 
     it('frequências na ordem do seletor', () => {

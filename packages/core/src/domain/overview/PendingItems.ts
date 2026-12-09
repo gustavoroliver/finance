@@ -10,7 +10,7 @@ import { compareCodeUnits, compareNames } from '../shared/textOrder.ts';
  * Sentido de um item em aberto para o perfil, que decide em qual total ele entra:
  * - `in`: dinheiro a receber (receita, transferência que chega de outro perfil);
  * - `out`: dinheiro a pagar (despesa, transferência para outro perfil, fatura);
- * - `transfer`: transferência ou investimento entre contas do próprio perfil, que não muda o
+ * - `transfer`: transferência entre contas do próprio perfil, que não muda o
  *   patrimônio e por isso não entra em "a pagar" nem em "a receber".
  */
 export type PendingDirection = 'in' | 'out' | 'transfer';

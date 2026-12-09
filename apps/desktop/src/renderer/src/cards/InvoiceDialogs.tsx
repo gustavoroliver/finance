@@ -1,4 +1,27 @@
-import { defaultPartialPaymentAccount, describeError, describeInvoicePayment, describeInvoiceReopening, formatMoney, formatMonthShort, PARTIAL_PAYMENT_FIELDS, partialPaymentAccountOptions, type PartialPaymentFormValues, PAY_INVOICE_FIELDS, type PayInvoiceFormValues, periodOfDate, readPartialPaymentForm, readPayInvoiceForm, reportRejection, useCategoryTree, useCoreMutation, useStatement } from '@finance/client';
+import {
+    buildInstallmentAdvance,
+    defaultPartialPaymentAccount,
+    describeError,
+    describeInvoicePayment,
+    describeInvoiceReopening,
+    formatMoney,
+    formatMonthShort,
+    PARTIAL_PAYMENT_FIELDS,
+    partialPaymentAccountOptions,
+    type PartialPaymentFormValues,
+    PAY_INVOICE_FIELDS,
+    type PayInvoiceFormValues,
+    periodOfDate,
+    readPartialPaymentForm,
+    readPayInvoiceForm,
+    reportRejection,
+    toggleAdvanceInstallment,
+    toggleAdvancePurchase,
+    useAdvanceableInstallments,
+    useCategoryTree,
+    useCoreMutation,
+    useStatement,
+} from '@finance/client';
 import type { AccountResponse, InvoiceResponse } from '@finance/core';
 import { useState, type ReactNode } from 'react';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
@@ -9,14 +32,16 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { FormDialog } from '@/components/entityUi';
+import { QueryState, Skeleton } from '@/components/states';
 import { useActiveProfile } from '@/shell/activeProfile';
 import { currentDate } from '@/shell/referenceMonth';
 import { SubCategoryPicker } from '@/transactions/pickers';
 
 /*
- * Ações sobre a fatura na tela Cartões (cartoes-e-faturas §3): pagar, pagamento parcial e
- * reabrir. Cada uma diz antes o que muda no saldo da conta, porque as três mexem no extrato de
- * uma conta que não está na tela (perfis §5.3: nada de aviso genérico).
+ * Ações sobre a fatura na tela Cartões (cartoes-e-faturas §2.5 e §3): pagar, pagamento parcial,
+ * reabrir e adiantar parcelas. Cada uma diz antes o que muda — no saldo da conta ou no total da
+ * fatura —, porque todas mexem em números que não estão no diálogo (perfis §5.3: nada de aviso
+ * genérico).
  */
 
 /** A fatura sobre a qual a ação age, com o que as frases precisam. */
@@ -318,5 +343,130 @@ export function ReopenInvoiceDialog({ target, onClose }: { readonly target: Invo
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+    );
+}
+
+/** A fatura que recebe as parcelas adiantadas; pode ainda não existir (nada caiu nela). */
+export interface InstallmentAdvanceTarget {
+    readonly creditCardId: string;
+    readonly creditCardName: string;
+    /** Competência `YYYY-MM` da fatura mostrada. */
+    readonly period: string;
+}
+
+/**
+ * Adiantar parcelas (cartoes-e-faturas §2.5): as compras parceladas do cartão com as parcelas
+ * que estão em faturas em aberto depois desta, uma caixa por parcela, e o total da fatura antes
+ * → depois. Regra de negócio (Fatura): o usuário marca cada parcela, porque só ele sabe quais o
+ * banco antecipou; cada uma muda só de fatura, com o mesmo valor e o mesmo número na série.
+ *
+ * @param props.target Fatura mostrada, em aberto, que recebe as parcelas.
+ * @param props.onClose Fecha o diálogo, depois de adiantar ou ao desistir.
+ * @return O diálogo.
+ */
+export function AdvanceInstallmentsDialog({ target, onClose }: { readonly target: InstallmentAdvanceTarget; readonly onClose: () => void }): ReactNode {
+    const query = useAdvanceableInstallments({ creditCardId: target.creditCardId, period: target.period });
+    const advance = useCoreMutation('invoices.advanceInstallments');
+    const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+    const [generalError, setGeneralError] = useState<string | null>(null);
+    const month = formatMonthShort(target.period);
+    const view = query.data === undefined ? null : buildInstallmentAdvance(query.data, selected);
+
+    /**
+     * Envia as parcelas marcadas. Sem nenhuma marcada, explica em vez de chamar o núcleo, que
+     * recusaria a lista vazia com uma mensagem genérica de validação.
+     */
+    const submit = async (): Promise<void> => {
+        if (view === null || view.summary.count === 0) {
+            setGeneralError('Marque ao menos uma parcela para adiantar.');
+            return;
+        }
+        setGeneralError(null);
+        try {
+            await advance.mutateAsync({ creditCardId: target.creditCardId, period: target.period, transactionIds: [...selected] });
+            toast.success(`${view.summary.count === 1 ? 'Parcela adiantada' : 'Parcelas adiantadas'} para a fatura de ${month} do cartão ${target.creditCardName}.`);
+            onClose();
+        } catch (error) {
+            reportRejection(error, {}, () => undefined, setGeneralError);
+        }
+    };
+
+    return (
+        <FormDialog
+            open
+            onClose={onClose}
+            title={`Adiantar parcelas para a fatura de ${month}`}
+            description="Marque as parcelas que o banco antecipou. Cada uma sai da fatura em que está e entra nesta, com o mesmo valor."
+            submitLabel={view?.summary.submitLabel ?? 'Adiantar parcelas'}
+            pending={advance.isPending}
+            error={generalError}
+            onSubmit={(event) => {
+                event.preventDefault();
+                void submit();
+            }}
+        >
+            <QueryState query={query} loading={<Skeleton className="h-40" />}>
+                {() =>
+                    view === null || view.purchases.length === 0 ? (
+                        <p className="rounded-8 bg-surface2 px-3 py-2.5 text-13 text-ink2">Nenhuma compra parcelada tem parcelas em faturas em aberto depois desta.</p>
+                    ) : (
+                        <>
+                            <div className="flex max-h-80 flex-col gap-4 overflow-y-auto pr-1">
+                                {view.purchases.map((purchase) => (
+                                    <fieldset key={purchase.recurrenceId} className="flex flex-col gap-1.5">
+                                        <legend className="flex w-full items-baseline justify-between gap-3">
+                                            <span className="flex min-w-0 flex-col">
+                                                <span className="truncate text-14 font-semibold">{purchase.name}</span>
+                                                <span className="text-12 text-muted">{purchase.detail}</span>
+                                            </span>
+                                            <Button
+                                                type="button"
+                                                variant="link"
+                                                size="sm"
+                                                className="shrink-0 px-0 text-13"
+                                                aria-label={`${purchase.allSelected ? 'Desmarcar' : 'Marcar'} todas as parcelas de ${purchase.name}`}
+                                                onClick={() => {
+                                                    setSelected((current) => toggleAdvancePurchase(current, purchase));
+                                                }}
+                                            >
+                                                {purchase.allSelected ? 'Desmarcar todas' : 'Marcar todas'}
+                                            </Button>
+                                        </legend>
+                                        <ul className="flex flex-col rounded-8 border border-line">
+                                            {purchase.options.map((option, index) => (
+                                                <li key={option.transactionId} className={index === 0 ? undefined : 'border-t border-line2'}>
+                                                    <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-13 hover:bg-surface2">
+                                                        <input
+                                                            type="checkbox"
+                                                            className="accent-accent"
+                                                            checked={option.selected}
+                                                            onChange={() => {
+                                                                setSelected((current) => toggleAdvanceInstallment(current, option.transactionId));
+                                                            }}
+                                                        />
+                                                        <span className="w-12 font-medium tabular-nums">{option.label}</span>
+                                                        <span className="flex-1 text-muted">{option.invoiceText}</span>
+                                                        <span className="tabular-nums">{option.amountText}</span>
+                                                    </label>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </fieldset>
+                                ))}
+                            </div>
+                            <p className="rounded-8 bg-surface2 px-3 py-2.5 text-13 text-ink2" aria-live="polite">
+                                {view.summary.text}
+                                {view.summary.totalChange !== null && (
+                                    <>
+                                        <br />
+                                        <span className="tabular-nums">{view.summary.totalChange}</span>
+                                    </>
+                                )}
+                            </p>
+                        </>
+                    )
+                }
+            </QueryState>
+        </FormDialog>
     );
 }

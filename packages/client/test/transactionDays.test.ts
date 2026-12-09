@@ -36,6 +36,20 @@ describe('lista de Transações do celular (transacoes §8.3)', () => {
         expect(days.map((day) => day.label)).toContain('Qui, 01/10');
     });
 
+    it('Regra de negócio (Transações, transacoes §8.1): a despesa paga antes do vencimento aparece no dia do pagamento', async () => {
+        const world = new ClientWorld();
+        const s = await world.seed();
+        await world.ok('transactions.create', {
+            profileId: s.profileId, subCategoryId: s.subCategoryId, type: 'expense', source: { kind: 'account', accountId: s.checkingId }, name: 'Seguro', value: 50, dueDate: '2026-11-05', paymentDate: '2026-10-28',
+        });
+        const table = await octoberTable(world, s.profileId);
+
+        const row = groupTransactionsByDay(table).flatMap((day) => day.rows.map((item) => ({ day: day.label, item }))).find(({ item }) => item.name === 'Seguro');
+
+        expect(row?.day).toBe('Qua, 28/10');
+        expect(row?.item.date).toBe('28/10');
+    });
+
     it('entradas mais saídas dão o resultado, sem as transferências dentro do perfil', async () => {
         const world = new ClientWorld();
         const s = await world.seed();

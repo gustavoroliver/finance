@@ -22,6 +22,7 @@ export * from './accounts/AccountBalanceResponse.ts';
 export * from './profiles/ProfileBalancesResponse.ts';
 export * from './integrity/IntegrityReportResponse.ts';
 export * from './invoices/InvoiceCycleResponse.ts';
+export * from './invoices/InstallmentAdvanceResponse.ts';
 export * from './profiles/ProfileResponse.ts';
 export * from './accounts/AccountResponse.ts';
 export * from './accounts/AccountListResponse.ts';

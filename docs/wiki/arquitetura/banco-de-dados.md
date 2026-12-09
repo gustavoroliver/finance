@@ -67,7 +67,8 @@ erDiagram
     transaction_categories ||--o{ transaction_sub_categories : "agrupa"
     transaction_sub_categories ||--o{ transactions : "classifica"
 
-    accounts |o--o{ transactions : "destino (transferência / investimento)"
+    accounts |o--o{ transactions : "destino (transferência)"
+    transactions |o--o{ transactions : "parte paga (partial_of_id)"
     partners |o--o{ transactions : "aportou"
     goals |o--o{ transactions : "alimentada por"
     recurrences |o--o{ transactions : "emitiu"
@@ -530,7 +531,7 @@ O contêiner mensal da conta: uma linha por conta por mês, com id determinísti
   os seguintes da conta (lógica de cadeia em
   [StatementChain.ts](../../../packages/core/src/domain/balance/StatementChain.ts)).
 - **O movimento do mês** é composto por: as transações do extrato (`bank_statement_id`); as
-  transferências e investimentos que **chegam** à conta (`destination_account_id`) no mês da data
+  transferências que **chegam** à conta (`destination_account_id`) no mês da data
   de caixa delas; as faturas pagas vinculadas ao extrato, pelo `balance` de cada uma; e, só no
   previsto, as faturas em aberto dos cartões quitados pela conta, no mês do vencimento (§4.7).
 
@@ -755,8 +756,8 @@ exclusão em cadeia).
 
 ### 4.13 transactions
 
-A entidade central: toda movimentação de dinheiro — receita, despesa, transferência ou
-investimento — é uma transação classificada por uma subcategoria. As regras completas estão em
+A entidade central: toda movimentação de dinheiro — receita, despesa ou transferência — é uma
+transação classificada por uma subcategoria. As regras completas estão em
 [Transações](../regras-de-negocio/transacoes.md); aqui, o que o schema sustenta.
 
 - **Exatamente um contêiner mensal.** Transação de conta cai num extrato (`bank_statement_id`);
@@ -775,10 +776,10 @@ investimento — é uma transação classificada por uma subcategoria. As regras
   lançado positivo e o `type` diz se entra ou sai; um `value` negativo inverte o efeito (despesa de
   cartão negativa é estorno e reduz a fatura). Nenhum relatório lê o sinal sem o `type`.
 - **Encargos são sempre custo da origem.** Regra de negócio (Encargos): o efeito na origem é
-  `direção(type) × value − charges`; no destino de transferência ou investimento, `+value`. A
+  `direção(type) × value − charges`; no destino da transferência, `+value`. A
   fórmula é linear e por isso aplicável a somas agregadas por tipo no SQL; no total do perfil uma
   transferência interna soma só `−charges`.
-- **Transferências e investimentos têm conta de destino** (`destination_account_id`, nula nos outros
+- **Só a transferência tem conta de destino** (`destination_account_id`, nula nos outros
   tipos). Regra de negócio (Transferência): **uma linha só**, no contêiner da origem, que sai da
   origem e entra no destino no mês da sua data de caixa, com o mesmo valor e o mesmo `paid` — não
   pode ficar pela metade, e duas edições concorrentes não deixam pontas diferentes. O pagamento
@@ -804,12 +805,13 @@ investimento — é uma transação classificada por uma subcategoria. As regras
 | `sub_category_id` | TEXT | NN, FK → `transaction_sub_categories`, `NO ACTION` | vocabulário |
 | `bank_statement_id` | TEXT | null, FK → `bank_statements`, `CASCADE` | contêiner; exclusivo com `invoice_id` |
 | `invoice_id` | TEXT | null, FK → `invoices`, `CASCADE` | contêiner; exclusivo com `bank_statement_id` |
-| `destination_account_id` | TEXT | null, FK → `accounts`, `SET NULL` | só tipos 3 e 4 |
+| `destination_account_id` | TEXT | null, FK → `accounts`, `SET NULL` | só tipo 3 |
 | `partner_id` | TEXT | null, FK → `partners`, `SET NULL` | sócio que aportou |
 | `goal_id` | TEXT | null, FK → `goals`, `SET NULL` | meta alimentada |
 | `goal_withdrawal` | INTEGER | NN, `DEFAULT 0`, bool | retirada da meta |
 | `recurrence_id` | TEXT | null, FK → `recurrences`, `SET NULL` | regra que emitiu |
 | `occurrence` | INTEGER | null, `> 0` | número na série; junto com `recurrence_id` |
+| `partial_of_id` | TEXT | null, FK → `transactions`, `SET NULL` | lançamento de que esta é a parte paga; não muda depois de gravado |
 | `name` | TEXT | NN, `<= 100` | |
 | `description` | TEXT | null | texto livre |
 | `value` | REAL | NN | sempre convertido para a moeda do perfil |
@@ -819,11 +821,11 @@ investimento — é uma transação classificada por uma subcategoria. As regras
 | `paid` | INTEGER | NN, `DEFAULT 0`, bool | |
 | `payment_date` | TEXT | null, date | |
 | `charges` | REAL | NN, `DEFAULT 0` | encargos, custo da origem |
-| `type` | INTEGER | NN, enum | `1` receita, `2` despesa, `3` transferência, `4` investimento |
+| `type` | INTEGER | NN, enum | `1` receita, `2` despesa, `3` transferência; o `CHECK` ainda aceita `4` (o investimento extinto, convertido pela 0010), recusado pelo núcleo |
 
 Índices: um simples por chave estrangeira (`idx_transactions_sub_category_id`,
 `_bank_statement_id`, `_invoice_id`, `_destination_account_id`, `_partner_id`, `_goal_id`,
-`_recurrence_id`); `idx_transactions_due_date`; `uq_transactions_recurrence_occurrence`
+`_recurrence_id`, `_partial_of_id`); `idx_transactions_due_date`; `uq_transactions_recurrence_occurrence`
 `(recurrence_id, occurrence) WHERE deleted_at IS NULL AND recurrence_id IS NOT NULL`.
 
 ### 4.14 transactions_tags
@@ -1086,6 +1088,7 @@ descartados — ver [decisões](../decisoes.md) ([ADR 35](../decisoes.md#adr-35)
 | 7 | `0007_report_definitions.sql` | Tabela `report_definitions` |
 | 8 | `0008_default_sources.sql` | `profiles.default_account_id` e `default_credit_card_id` |
 | 9 | `0009_sync_tables.sql` | Tabelas da sincronização |
+| 10 | `0010_partial_payments.sql` | `transactions.partial_of_id` (parte paga de um lançamento); investimentos (tipo 4) convertidos em transferência nas transações, recorrências e filtros de relatório salvos |
 
 Toda migration nova ajusta a versão do `packages/sqlite-better` (regra de versionamento do
 `CLAUDE.md`) e exige `pnpm embed:migrations`.

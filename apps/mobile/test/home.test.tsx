@@ -6,34 +6,19 @@ import { ok, SCENARIO_PERIOD, SCENARIO_TODAY, seedScenario } from './support/sce
 jest.mock('expo-file-system', () => ({ Paths: {} }));
 
 describe('Início (visao-do-mes §6)', () => {
-    it('mostra os atrasados no topo, com o valor de cada um e o que ainda vence no mês', async () => {
+    it('mostra só o selo de atrasados, sem a lista, e o toque abre Transações filtrada pelos pendentes', async () => {
         const { core } = testCore(SCENARIO_TODAY);
         await seedScenario(core);
-
         await renderApp(core, { preferences: { lastPeriod: SCENARIO_PERIOD } });
 
-        expect(await screen.findByText(/⚠ 2 atrasados/)).toBeOnTheScreen();
-        expect(screen.getByRole('button', { name: 'Marcar como pago: Aluguel' })).toBeOnTheScreen();
-        expect(screen.getByText('−R$ 2.300,00')).toBeOnTheScreen();
-        expect(screen.getByRole('button', { name: 'Marcar como pago: Aporte' })).toBeOnTheScreen();
-        expect(screen.getByText('Nada mais vence até 31/10.')).toBeOnTheScreen();
-    });
-
-    it('marca um atrasado como pago e desfaz', async () => {
-        const { core } = testCore(SCENARIO_TODAY);
-        const s = await seedScenario(core);
-        await renderApp(core, { preferences: { lastPeriod: SCENARIO_PERIOD } });
-
-        await fireEvent.press(await screen.findByRole('button', { name: 'Marcar como pago: Aluguel' }));
-
-        expect(await screen.findByText('Aluguel marcado como pago em 15/10/2026.')).toBeOnTheScreen();
-        expect((await ok(core, 'transactions.get', { id: s.expenseId })).paymentDate).toBe(SCENARIO_TODAY);
+        const badge = await screen.findByRole('link', { name: /⚠ 2 atrasados.*Ver os pendentes em Transações/ });
         expect(screen.queryByRole('button', { name: 'Marcar como pago: Aluguel' })).toBeNull();
 
-        await fireEvent.press(screen.getByRole('button', { name: 'Desfazer' }));
+        await fireEvent.press(badge);
 
-        expect(await screen.findByRole('button', { name: 'Marcar como pago: Aluguel' })).toBeOnTheScreen();
-        expect((await ok(core, 'transactions.get', { id: s.expenseId })).paymentDate).toBeNull();
+        expect(await screen.findByRole('button', { name: 'Filtrar, 1 filtro ativo' })).toBeOnTheScreen();
+        expect(await screen.findByRole('button', { name: /^Aluguel, / })).toBeOnTheScreen();
+        expect(screen.queryByRole('button', { name: /^Salário, / })).toBeNull();
     });
 
     it('sem atraso, diz "Nada atrasado"', async () => {

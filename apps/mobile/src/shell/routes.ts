@@ -122,3 +122,14 @@ export const NEW_NOTE = 'new';
 export function noteRoute(noteId: string): `/more/note/${string}` {
     return `/more/note/${noteId}`;
 }
+
+/**
+ * Transações já filtrada pelos pendentes, aberta pelo selo de atrasados do Início
+ * (visao-do-mes §6). A situação vai como parâmetro porque a aba Transações guarda os filtros no
+ * próprio estado, e o Início não tem como mexer nele de outro jeito.
+ *
+ * @return O caminho da aba Transações com a situação "Pendente" no filtro.
+ */
+export function pendingTransactionsRoute(): { readonly pathname: typeof ROUTES.transactions; readonly params: { readonly situation: 'pending' } } {
+    return { pathname: ROUTES.transactions, params: { situation: 'pending' } };
+}
