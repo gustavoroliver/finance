@@ -40,6 +40,7 @@ substituída ganha o status "substituída por §M" em vez de ser apagada ou renu
 - [24. Distribuição do Android por APK assinado localmente; iOS em aberto](#adr-24)
 - [25. Folhas inferiores sobre o `Modal` do React Native](#adr-25)
 - [26. Metro resolve os pacotes do app como singletons, em vez de `node-linker=hoisted`](#adr-26)
+- [95. Esquema de cores voltado à legibilidade dos dados](#adr-95)
 
 **Núcleo e banco de dados**
 
@@ -1152,3 +1153,16 @@ substituída ganha o status "substituída por §M" em vez de ser apagada ou renu
 - **Decisão:** `transactions.listByPeriod` filtra o lançamento de conta pela data de caixa (`COALESCE(payment_date, due_date)`, a mesma de `Transaction.cashDate`); a linha mostra, ordena e agrupa por dia por essa data. A compra no cartão segue pelo vencimento, porque o mês dela é o da fatura.
 - **Alternativas descartadas:** manter o vencimento e só exibir a data de pagamento, porque o lançamento continuaria somando no mês errado; um seletor "por vencimento / por pagamento", porque criaria duas respostas para o mesmo resultado do mês.
 - **Consequências:** marcar pago em outro mês move o lançamento de mês na lista, como já fazia no extrato; a parte paga de um pagamento parcial entra no mês do pagamento, separada do restante. A consulta deixa de usar o índice de `due_date`, o que não pesa no volume de um perfil.
+
+<a id="adr-95"></a>
+
+## 95. Esquema de cores voltado à legibilidade dos dados
+
+- **Status:** vigente (fase 1: documentação; fase 2: tokens e telas)
+- **Contexto:** a paleta anterior já separava entrada e saída por azul e laranja, mas usava o mesmo azul para `accent` e `in`, bordas de campo abaixo de 3:1 contra o fundo (`line`), foco feito com `accent` translúcido e séries de gráfico emprestadas de tokens com outro significado (`out`, `dot`, `muted`). Um valor de entrada e um botão tinham a mesma cor, e um campo vazio mal se via.
+- **Decisão:** nova paleta e regras de aplicação em [Cores, temas e destaques](arquitetura/cores-e-destaques.md): `accent` azul-marinho no claro e azul muito claro no escuro, distinto de `in`; tokens novos `line-strong` (borda de componente interativo, ≥ 4,5:1), `focus` (anel de foco), `in-bg`/`in-ink` e `out-bg`/`out-ink` (etiquetas de tipo), `chart-1` a `chart-5` (séries categóricas); `danger` carmim, afastado de `out`; textura listrada nas barras de saída. A troca é só de atributos visuais: componentes, posições funcionais e comportamento ficam como estão. A fonte continua a IBM Plex Sans.
+- **Alternativas descartadas:**
+  - Verde e vermelho para entrada e saída: o par mais confundido na deuteranopia e na protanopia.
+  - Atkinson Hyperlegible, usada no protótipo: troca de dependência nos dois apps fora do escopo de cores e sem garantia de algarismos tabulares, exigidos pela [desktop §7.4](arquitetura/desktop.md#74-sinal-tipográfico-e-algarismos-tabulares).
+  - Tema de alto contraste já nesta entrega: cabe no mesmo mecanismo de variáveis, mas dobraria a revisão de telas; fica para depois.
+- **Consequências:** `in` e `out` continuam com luminância próxima entre si, o que obriga sinal, seta e textura como segundo canal; mais tokens para manter nos dois temas, protegidos por um teste de contraste dos pares de texto. Reabriria: um tema de alto contraste, ou a adoção de uma fonte de legibilidade com algarismos tabulares.

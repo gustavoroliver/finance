@@ -24,6 +24,7 @@ Para instalar e compilar, veja o [README da raiz](../../README.md).
 | [Banco de dados](arquitetura/banco-de-dados.md) | SQLite, convenções, cada tabela, migrations, adaptadores `sqlite-better` e `sqlite-expo` |
 | [Sincronização](arquitetura/sincronizacao.md) | replicação por célula com HLC, pareamento, Noise na rede local, peças por plataforma |
 | [Desktop](arquitetura/desktop.md) | processos do Electron, segurança, `packages/client`, tokens, convenções de UI, empacotamento |
+| [Cores, temas e destaques](arquitetura/cores-e-destaques.md) | paleta dos dois temas com contraste, entrada e saída, destaques, gráficos, formulários e foco |
 | [Mobile](arquitetura/mobile.md) | Expo, núcleo no Hermes, NativeWind, arquivo do banco no celular, distribuição por APK |
 | [Testes](arquitetura/testes.md) | estratégia, SQLite real, propriedades, paridade entre runtimes, desempenho |
 
