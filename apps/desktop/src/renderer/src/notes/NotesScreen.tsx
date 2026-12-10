@@ -382,7 +382,7 @@ function NoteEditor({
                         onChange={(event) => {
                             onChange(event.target.value);
                         }}
-                        className="min-h-105 w-full resize-y rounded-8 border border-line bg-bg p-4 text-15 leading-[1.6] outline-none focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-accent/50 aria-invalid:border-danger"
+                        className="min-h-105 w-full resize-y rounded-8 border border-line-strong bg-bg p-4 text-15 leading-[1.6] outline-none focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-focus aria-invalid:border-danger"
                     />
                     {error === null ? (
                         <p id="note-text-hint" className="text-12 text-muted">

@@ -193,7 +193,7 @@ export function RowSearchSelect<T extends string>(props: {
             />
             <Sheet open={open} title={label} onClose={close}>
                 {options.length > 7 && (
-                    <View className="flex-row items-center gap-2 rounded-10 border border-line bg-bg px-3">
+                    <View className="flex-row items-center gap-2 rounded-10 border border-line-strong bg-bg px-3">
                         <Icon name="search" tone="muted" />
                         <TextInput
                             accessibilityLabel={`Buscar em ${label}`}

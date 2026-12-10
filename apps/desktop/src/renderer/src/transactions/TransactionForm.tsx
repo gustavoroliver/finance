@@ -708,7 +708,7 @@ function LoadedTransactionForm({ transaction, initialSource, onClose, onSaved, o
                 <textarea
                     id={fieldId('description')}
                     rows={2}
-                    className="resize-y rounded-6 border border-line px-2.5 py-2 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="resize-y rounded-6 border border-line-strong px-2.5 py-2 outline-none focus-visible:ring-2 focus-visible:ring-focus"
                     {...fieldAria(fieldId('description'), errors.description)}
                     {...form.register('description')}
                 />

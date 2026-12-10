@@ -21,11 +21,10 @@ import { cn } from '@/lib/cn';
 import { useActiveProfile } from '@/shell/activeProfile';
 
 /**
- * Cor de cada sócio na divisão, pela posição na lista. Reaproveita `accent`, `out`, `muted` e
- * `dot`, que já se distinguem nos dois temas; uma paleta própria dos sócios ficaria fora do
- * `packages/tokens`.
+ * Cor de cada sócio na divisão, pela posição na lista: a paleta categórica dos gráficos, e não
+ * `out`, que pintaria um sócio com a cor de saída de dinheiro (cores-e-destaques §2.5).
  */
-const PARTNER_COLORS: readonly string[] = ['bg-accent', 'bg-out', 'bg-muted', 'bg-dot'];
+const PARTNER_COLORS: readonly string[] = ['bg-chart-1', 'bg-chart-2', 'bg-chart-3', 'bg-chart-4'];
 
 /**
  * Colunas da tabela: cor, nome, participação e remover. "Aportou" e "Deveria ter aportado" ficam
@@ -277,7 +276,7 @@ function PartnerRow({
                 {/* O `%` fica dentro da moldura, colado ao número; a moldura repete o foco e o erro do `Input`. */}
                 <div
                     className={cn(
-                        'flex h-9 items-center overflow-hidden rounded-8 border border-line shadow-xs transition-[color,box-shadow] focus-within:border-accent focus-within:ring-[3px] focus-within:ring-accent/50 dark:bg-line/30',
+                        'flex h-9 items-center overflow-hidden rounded-8 border border-line-strong shadow-xs transition-[color,box-shadow] focus-within:border-accent focus-within:ring-[3px] focus-within:ring-focus dark:bg-line/30',
                         row.percentageError !== null && 'border-danger ring-danger/20 dark:ring-danger/40',
                     )}
                 >

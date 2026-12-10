@@ -5,10 +5,11 @@ destacar um dado, como desenhar gráficos, formulários e foco, e o que muda ent
 escuro. O foco é a **legibilidade dos dados financeiros**: o número precisa ser lido por quem
 enxerga pouco, por quem não distingue cores e em qualquer um dos dois temas.
 
-> **Situação:** esquema aprovado ([decisoes §95](../decisoes.md#adr-95)). A implementação é feita em
-> duas fases: esta página (fase 1) e a troca dos valores em `packages/tokens` e das classes de cor
-> nas telas (fase 2), sem mudar componentes nem comportamento. Até a fase 2 entrar, os valores
-> vigentes no código são os de [`tokens.ts`](../../../packages/tokens/src/tokens.ts).
+> **Situação:** vigente ([decisoes §95](../decisoes.md#adr-95)). Os valores estão em
+> [`tokens.ts`](../../../packages/tokens/src/tokens.ts), e os campos, o foco e as séries de gráfico
+> das telas já usam os tokens novos. A textura listrada da §6.2 vale para gráficos de entrada ×
+> saída; os gráficos atuais (relatórios personalizados e divisão por sócio) são categóricos e não a
+> usam. As demais regras orientam telas novas e as alterações das existentes.
 
 Complementa as convenções de UI ([desktop §7](desktop.md#7-convenções-de-ui-vigentes)), que
 continuam valendo, e o mecanismo dos tokens ([desktop §6](desktop.md#6-tokens-e-tema)).
@@ -53,8 +54,8 @@ indicado (`surface`, salvo menção). Os tokens novos estão marcados com **(nov
 
 | Token | Claro | Escuro | Papel | Contraste (claro / escuro) |
 |---|---|---|---|---|
-| `accent` | `#17325C` | `#C7D7F2` | Ação principal, link, item ativo, marcador de seleção | 12,8:1 / 11,9:1 |
-| `on-accent` | `#FFFFFF` | `#0E1218` | Texto e ícone sobre `accent` | 12,8:1 / 12,9:1 |
+| `accent` | `#17325C` | `#DCE6F7` | Ação principal, link, item ativo, marcador de seleção | 12,8:1 / 13,8:1 |
+| `on-accent` | `#FFFFFF` | `#0E1218` | Texto e ícone sobre `accent` | 12,8:1 / 14,9:1 |
 | `soft` | `#E4EAF3` | `#24324A` | Fundo de item selecionado | — |
 | `soft-ink` | `#17325C` | `#DCE7F7` | Texto sobre `soft` | 10,5:1 / 10,3:1 |
 | `focus` **(novo)** | `#0A5BB5` | `#FFD166` | Anel de foco do teclado | 6,6:1 / 12,0:1 |
@@ -271,8 +272,9 @@ faz parte desta entrega. Se entrar, os papéis dos tokens continuam os mesmos.
    escuro e papel. O tipo recusa token sem os dois temas.
 2. Rode `pnpm tokens:css` para regenerar `theme.generated.css` e o preset do NativeWind; o teste do
    pacote acusa CSS desatualizado.
-3. Confira o contraste do par no teste de contraste dos tokens (fase 2): todo par de texto da
-   paleta tem razão mínima declarada e testada.
+3. Confira o contraste do par em `CONTRAST_PAIRS`, no
+   [teste dos tokens](../../../packages/tokens/test/tokens.test.ts): todo par de texto, borda e foco
+   da paleta tem razão mínima declarada e testada nos dois temas.
 4. Atualize a tabela desta página no mesmo commit.
 
 ### 9.2 Usar nas telas

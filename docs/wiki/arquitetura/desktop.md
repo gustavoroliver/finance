@@ -354,9 +354,10 @@ fora da própria pasta). São dados, e não CSS, para que o mesmo conjunto alime
 desktop, o NativeWind do celular e, se um dia preciso, um `StyleSheet` gerado.
 
 - **Cores** (`colorTokens`): cada token tem valor claro, valor escuro e papel (`bg`, `surface`,
-  `ink`, `muted`, `accent`, `in`, `out`, `warn-*`, `ok-*`, `danger`, `dot`, `scrim`, `qr-*`...). O
-  tipo exige os dois temas em todo token novo. Os valores, o contraste de cada par e as regras de
-  aplicação estão em [Cores, temas e destaques](cores-e-destaques.md).
+  `line-strong`, `ink`, `muted`, `accent`, `focus`, `in`, `out`, `in-*`, `out-*`, `warn-*`, `ok-*`,
+  `danger`, `chart-*`, `dot`, `scrim`, `qr-*`...). O tipo exige os dois temas em todo token novo.
+  Os valores, o contraste de cada par e as regras de aplicação estão em
+  [Cores, temas e destaques](cores-e-destaques.md).
 - **Tipografia:** IBM Plex Sans (Mono só nos códigos de pareamento); pesos 400, 500 e 600.
 - **Escalas fechadas nomeadas pelo px**: tamanho de fonte (`text-13`, `text-26`...) e raio
   (`rounded-8`...). Um tamanho fora da lista falha na compilação e não gera classe.

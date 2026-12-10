@@ -24,7 +24,7 @@ export function TextField({ label, error = null, hint, ...inputProps }: TextInpu
                 accessibilityLabel={error === null ? label : `${label}. ${error}`}
                 placeholderTextColor={placeholder}
                 selectionColor={selection}
-                className={`min-h-11 rounded-10 border bg-bg px-3 py-2 font-sans text-15 text-ink ${error === null ? 'border-line' : 'border-danger'}`}
+                className={`min-h-11 rounded-10 border bg-bg px-3 py-2 font-sans text-15 text-ink ${error === null ? 'border-line-strong' : 'border-danger'}`}
                 {...inputProps}
             />
             {message !== undefined && <AppText className={`text-12 ${error === null ? 'text-muted' : 'text-danger'}`}>{message}</AppText>}

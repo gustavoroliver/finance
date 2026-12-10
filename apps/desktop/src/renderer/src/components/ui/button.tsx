@@ -4,16 +4,16 @@ import { cn } from '@/lib/cn';
 import { Slot } from 'radix-ui';
 
 const buttonVariants = cva(
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-8 text-14 font-medium whitespace-nowrap transition-all outline-none focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-accent/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-danger aria-invalid:ring-danger/20 dark:aria-invalid:ring-danger/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-8 text-14 font-medium whitespace-nowrap transition-all outline-none focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-danger aria-invalid:ring-danger/20 dark:aria-invalid:ring-danger/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
     {
         variants: {
             variant: {
                 default: 'bg-accent text-on-accent hover:bg-accent/90',
-                destructive: 'bg-danger text-surface hover:bg-danger/90 focus-visible:ring-danger/20 dark:bg-danger/60 dark:focus-visible:ring-danger/40',
-                outline: 'border bg-surface shadow-xs hover:bg-soft hover:text-soft-ink dark:border-line dark:bg-line/30 dark:hover:bg-line/50',
+                destructive: 'bg-danger text-surface hover:bg-danger/90',
+                outline: 'border border-line-strong bg-surface shadow-xs hover:bg-soft hover:text-soft-ink',
                 secondary: 'bg-surface2 text-ink hover:bg-surface2/80',
                 ghost: 'hover:bg-soft hover:text-soft-ink dark:hover:bg-soft/50',
-                link: 'text-accent underline-offset-4 hover:underline',
+                link: 'text-accent underline underline-offset-4',
             },
             size: {
                 default: 'h-9 px-4 py-2 has-[>svg]:px-3',

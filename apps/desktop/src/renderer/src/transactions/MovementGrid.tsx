@@ -381,7 +381,7 @@ function GridRow({
             aria-selected={selected}
             data-state={editing ? 'selected' : undefined}
             className={cn(
-                'cursor-pointer border-line2 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
+                'cursor-pointer border-line2 outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset',
                 row.muted && 'text-ink2',
                 (selected || editing) && 'bg-soft hover:bg-soft',
             )}
@@ -473,7 +473,7 @@ function Situation({ row, actions }: { readonly row: MovementRow; readonly actio
             tabIndex={-1}
             title={target.transaction.paid ? 'Voltar a pendente (P)' : 'Marcar como pago hoje (P)'}
             aria-label={target.transaction.paid ? `${situation.text}: voltar “${row.name}” a pendente` : `${situation.text}: marcar “${row.name}” como pago`}
-            className={cn('-mx-1.5 rounded-4 px-1.5 py-0.5 hover:bg-surface2 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none', tone)}
+            className={cn('-mx-1.5 rounded-4 px-1.5 py-0.5 hover:bg-surface2 hover:underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none', tone)}
             onClick={(event) => {
                 // Alterna o pagamento sem abrir a edição da linha.
                 event.stopPropagation();

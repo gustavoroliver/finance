@@ -1158,7 +1158,7 @@ substituída ganha o status "substituída por §M" em vez de ser apagada ou renu
 
 ## 95. Esquema de cores voltado à legibilidade dos dados
 
-- **Status:** vigente (fase 1: documentação; fase 2: tokens e telas)
+- **Status:** vigente
 - **Contexto:** a paleta anterior já separava entrada e saída por azul e laranja, mas usava o mesmo azul para `accent` e `in`, bordas de campo abaixo de 3:1 contra o fundo (`line`), foco feito com `accent` translúcido e séries de gráfico emprestadas de tokens com outro significado (`out`, `dot`, `muted`). Um valor de entrada e um botão tinham a mesma cor, e um campo vazio mal se via.
 - **Decisão:** nova paleta e regras de aplicação em [Cores, temas e destaques](arquitetura/cores-e-destaques.md): `accent` azul-marinho no claro e azul muito claro no escuro, distinto de `in`; tokens novos `line-strong` (borda de componente interativo, ≥ 4,5:1), `focus` (anel de foco), `in-bg`/`in-ink` e `out-bg`/`out-ink` (etiquetas de tipo), `chart-1` a `chart-5` (séries categóricas); `danger` carmim, afastado de `out`; textura listrada nas barras de saída. A troca é só de atributos visuais: componentes, posições funcionais e comportamento ficam como estão. A fonte continua a IBM Plex Sans.
 - **Alternativas descartadas:**

@@ -27,7 +27,7 @@ export function ProfileSwitcher(): ReactNode {
         <DropdownMenu>
             <DropdownMenuTrigger
                 data-testid="profile-switcher"
-                className="flex items-center justify-between rounded-8 border border-line bg-bg px-3 py-2.5 text-left text-14 outline-none focus-visible:ring-[3px] focus-visible:ring-accent/50"
+                className="flex items-center justify-between rounded-8 border border-line bg-bg px-3 py-2.5 text-left text-14 outline-none focus-visible:ring-[3px] focus-visible:ring-focus"
             >
                 <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate font-medium">{profile.name}</span>

@@ -320,7 +320,7 @@ function DayCell({ day, mode, selected, onSelect }: { readonly day: CalendarDay;
             aria-pressed={selected}
             onClick={onSelect}
             className={cn(
-                'flex min-h-29.5 min-w-0 flex-col gap-1 border-r border-b border-line2 px-1.5 pt-1.5 pb-2 text-left outline-none hover:bg-surface2 focus-visible:ring-[3px] focus-visible:ring-accent/50 focus-visible:ring-inset [&:nth-child(7n)]:border-r-0',
+                'flex min-h-29.5 min-w-0 flex-col gap-1 border-r border-b border-line2 px-1.5 pt-1.5 pb-2 text-left outline-none hover:bg-surface2 focus-visible:ring-[3px] focus-visible:ring-focus focus-visible:ring-inset [&:nth-child(7n)]:border-r-0',
                 selected && 'ring-2 ring-accent ring-inset',
             )}
         >
@@ -418,7 +418,7 @@ function DayEntry({ entry, actions }: { readonly entry: CalendarEntry; readonly 
                 onClick={() => {
                     actions.open(movement.target);
                 }}
-                className="flex min-w-0 flex-col rounded-4 text-left outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-accent/50"
+                className="flex min-w-0 flex-col rounded-4 text-left outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-focus"
             >
                 <span className="truncate font-medium">{movement.name}</span>
                 <span className={cn('truncate text-12', overdue ? 'opacity-85' : 'text-muted')}>
@@ -437,7 +437,7 @@ function DayEntry({ entry, actions }: { readonly entry: CalendarEntry; readonly 
                             actions.togglePaid(action.target, movement.name);
                         }
                     }}
-                    className="justify-self-end rounded-8 border border-current px-2.5 py-1 text-12 outline-none focus-visible:ring-[3px] focus-visible:ring-accent/50"
+                    className="justify-self-end rounded-8 border border-current px-2.5 py-1 text-12 outline-none focus-visible:ring-[3px] focus-visible:ring-focus"
                 >
                     {action.label}
                 </button>

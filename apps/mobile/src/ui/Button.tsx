@@ -8,7 +8,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 /** Classes de cada variante: fundo e borda do botão, cor do rótulo. */
 const VARIANTS: Readonly<Record<ButtonVariant, { readonly box: string; readonly label: string }>> = {
     primary: { box: 'bg-accent active:opacity-80', label: 'text-on-accent' },
-    secondary: { box: 'border border-line bg-surface active:bg-line2', label: 'text-ink' },
+    secondary: { box: 'border border-line-strong bg-surface active:bg-line2', label: 'text-ink' },
     danger: { box: 'border border-danger bg-surface active:bg-line2', label: 'text-danger' },
     ghost: { box: 'active:bg-line2', label: 'text-accent' },
 };

@@ -81,7 +81,7 @@ export function SelectField<T extends string>(props: {
                 onPress={() => {
                     setOpen(true);
                 }}
-                className={`min-h-11 flex-row items-center justify-between gap-2 rounded-10 border bg-bg px-3 py-2 active:bg-line2 ${error === null ? 'border-line' : 'border-danger'}`}
+                className={`min-h-11 flex-row items-center justify-between gap-2 rounded-10 border bg-bg px-3 py-2 active:bg-line2 ${error === null ? 'border-line-strong' : 'border-danger'}`}
             >
                 <AppText className={chosen === null ? 'text-muted' : ''} numberOfLines={1}>{chosen?.label ?? placeholder}</AppText>
                 <AppText className="text-muted">▾</AppText>
