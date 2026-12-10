@@ -189,7 +189,9 @@ Rotas em [`app/`](../../../apps/mobile/app/_layout.tsx), que só montam telas de
   o `pnpm check` roda sem ele.
 - Barra inferior própria ([`BottomBar`](../../../apps/mobile/src/shell/BottomBar.tsx)): Início,
   Transações, Contas, Cartões e Mais, emitindo o `tabPress` como a padrão. Ícones por
-  `react-native-svg`, com a cor do token passada por propriedade (`useThemeColor`).
+  `react-native-svg`, com a cor do token passada por propriedade (`useThemeColor`); os de
+  categoria, setas, alerta e caixa vazia copiam o desenho do lucide do desktop
+  ([desktop §7.8](desktop.md#78-ícones)).
 - **Mais** reúne Metas, Cadastros (Perfis, Categorias, Tags, Anotações e, no perfil empresarial,
   Sócios), Dispositivos e Ajustes.
 

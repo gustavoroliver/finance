@@ -10,9 +10,10 @@ import {
     usePartners,
 } from '@finance/client';
 import { PARTNER_NAME_MAX_LENGTH, type PartnerResponse } from '@finance/core';
-import { XIcon } from 'lucide-react';
+import { PlusIcon, XIcon } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { ErrorText } from '@/components/form';
 import { SectionHeader } from '@/components/entityUi';
 import { EmptyState, QueryState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -21,11 +22,10 @@ import { cn } from '@/lib/cn';
 import { useActiveProfile } from '@/shell/activeProfile';
 
 /**
- * Cor de cada sócio na divisão, pela posição na lista. Reaproveita `accent`, `out`, `muted` e
- * `dot`, que já se distinguem nos dois temas; uma paleta própria dos sócios ficaria fora do
- * `packages/tokens`.
+ * Cor de cada sócio na divisão, pela posição na lista: a paleta categórica dos gráficos, e não
+ * `out`, que pintaria um sócio com a cor de saída de dinheiro (cores-e-destaques §2.5).
  */
-const PARTNER_COLORS: readonly string[] = ['bg-accent', 'bg-out', 'bg-muted', 'bg-dot'];
+const PARTNER_COLORS: readonly string[] = ['bg-chart-1', 'bg-chart-2', 'bg-chart-3', 'bg-chart-4'];
 
 /**
  * Colunas da tabela: cor, nome, participação e remover. "Aportou" e "Deveria ter aportado" ficam
@@ -265,9 +265,7 @@ function PartnerRow({
                     }}
                 />
                 {row.nameError !== null && (
-                    <p id={`${nameId}-error`} className="text-12 text-danger">
-                        {row.nameError}
-                    </p>
+                    <ErrorText id={`${nameId}-error`}>{row.nameError}</ErrorText>
                 )}
             </div>
             <div className="flex flex-col gap-1">
@@ -277,7 +275,7 @@ function PartnerRow({
                 {/* O `%` fica dentro da moldura, colado ao número; a moldura repete o foco e o erro do `Input`. */}
                 <div
                     className={cn(
-                        'flex h-9 items-center overflow-hidden rounded-8 border border-line shadow-xs transition-[color,box-shadow] focus-within:border-accent focus-within:ring-[3px] focus-within:ring-accent/50 dark:bg-line/30',
+                        'flex h-9 items-center overflow-hidden rounded-8 border border-line-strong shadow-xs transition-[color,box-shadow] focus-within:border-accent focus-within:ring-[3px] focus-within:ring-focus dark:bg-line/30',
                         row.percentageError !== null && 'border-danger ring-danger/20 dark:ring-danger/40',
                     )}
                 >
@@ -297,9 +295,7 @@ function PartnerRow({
                     </span>
                 </div>
                 {row.percentageError !== null && (
-                    <p id={`${percentageId}-error`} className="text-12 text-danger">
-                        {row.percentageError}
-                    </p>
+                    <ErrorText id={`${percentageId}-error`}>{row.percentageError}</ErrorText>
                 )}
             </div>
             <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remover ${row.label === 'Sem nome' ? 'sócio' : row.label}`} onClick={onRemove} className="mt-0.5 text-muted hover:text-danger">
@@ -358,7 +354,8 @@ function NewPartnerRow({ color, onAdd }: { readonly color: number; readonly onAd
                 <p className="mt-1 text-12 text-muted">Entra com 0%; ajuste a participação de todos.</p>
             </div>
             <Button type="button" variant="outline" disabled={name.trim() === ''} onClick={add}>
-                + Adicionar
+                <PlusIcon aria-hidden="true" />
+                Adicionar
             </Button>
             <span />
         </div>

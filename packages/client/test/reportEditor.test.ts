@@ -25,7 +25,7 @@ function draft(overrides: Partial<ReportDraft> = {}): ReportDraft {
 
 /** Cadastros com uma categoria, uma conta, um cartão e uma tag; o resto vazio. */
 const LOOKUPS: ReportLookups = {
-    categories: [{ id: 'cat', profileId: 'p', name: 'Alimentação', subCategories: [{ id: 'sub', categoryId: 'cat', name: 'Mercado', transactionCount: 0 }] }],
+    categories: [{ id: 'cat', profileId: 'p', name: 'Alimentação', icon: 'other', subCategories: [{ id: 'sub', categoryId: 'cat', name: 'Mercado', transactionCount: 0 }] }],
     accounts: [{ id: 'acc', name: 'Nubank' }],
     creditCards: [{ id: 'card', name: 'Roxinho' }],
     tags: [{ id: 'trip', name: 'viagem' }],

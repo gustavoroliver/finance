@@ -24,13 +24,14 @@ describe('mover lançamentos ao excluir categoria', () => {
             id: 'food',
             profileId: 'p',
             name: 'Alimentação',
+            icon: 'other',
             subCategories: [
                 { id: 'market', categoryId: 'food', name: 'Mercado', transactionCount: 3 },
                 { id: 'delivery', categoryId: 'food', name: 'Delivery', transactionCount: 2 },
             ],
         },
-        { id: 'home', profileId: 'p', name: 'Moradia', subCategories: [{ id: 'rent', categoryId: 'home', name: 'Aluguel', transactionCount: 0 }] },
-        { id: 'empty', profileId: 'p', name: 'Vazia', subCategories: [] },
+        { id: 'home', profileId: 'p', name: 'Moradia', icon: 'other', subCategories: [{ id: 'rent', categoryId: 'home', name: 'Aluguel', transactionCount: 0 }] },
+        { id: 'empty', profileId: 'p', name: 'Vazia', icon: 'other', subCategories: [] },
     ];
     const [food] = tree;
     if (food === undefined) {
@@ -70,12 +71,13 @@ describe('busca e contagens de categorias (categorias-e-tags §5.1)', () => {
             id: home,
             profileId: 'p',
             name: 'Moradia',
+            icon: 'other',
             subCategories: [
                 { id: 'rent', categoryId: home, name: 'Aluguel', transactionCount: 4 },
                 { id: 'power', categoryId: home, name: 'Energia', transactionCount: 2 },
             ],
         },
-        { id: other, profileId: 'p', name: 'Outros', subCategories: [{ id: 'uber', categoryId: other, name: 'Uber', transactionCount: 1 }] },
+        { id: other, profileId: 'p', name: 'Outros', icon: 'other', subCategories: [{ id: 'uber', categoryId: other, name: 'Uber', transactionCount: 1 }] },
     ];
 
     it('a busca acha a categoria pelo nome dela ou pelo de uma subcategoria, sem diferenciar maiúsculas nem acentos', () => {

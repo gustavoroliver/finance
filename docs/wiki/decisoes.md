@@ -40,6 +40,8 @@ substituída ganha o status "substituída por §M" em vez de ser apagada ou renu
 - [24. Distribuição do Android por APK assinado localmente; iOS em aberto](#adr-24)
 - [25. Folhas inferiores sobre o `Modal` do React Native](#adr-25)
 - [26. Metro resolve os pacotes do app como singletons, em vez de `node-linker=hoisted`](#adr-26)
+- [95. Esquema de cores voltado à legibilidade dos dados](#adr-95)
+- [96. Ícones como segundo canal, e ícone escolhido por categoria](#adr-96)
 
 **Núcleo e banco de dados**
 
@@ -1152,3 +1154,31 @@ substituída ganha o status "substituída por §M" em vez de ser apagada ou renu
 - **Decisão:** `transactions.listByPeriod` filtra o lançamento de conta pela data de caixa (`COALESCE(payment_date, due_date)`, a mesma de `Transaction.cashDate`); a linha mostra, ordena e agrupa por dia por essa data. A compra no cartão segue pelo vencimento, porque o mês dela é o da fatura.
 - **Alternativas descartadas:** manter o vencimento e só exibir a data de pagamento, porque o lançamento continuaria somando no mês errado; um seletor "por vencimento / por pagamento", porque criaria duas respostas para o mesmo resultado do mês.
 - **Consequências:** marcar pago em outro mês move o lançamento de mês na lista, como já fazia no extrato; a parte paga de um pagamento parcial entra no mês do pagamento, separada do restante. A consulta deixa de usar o índice de `due_date`, o que não pesa no volume de um perfil.
+
+<a id="adr-95"></a>
+
+## 95. Esquema de cores voltado à legibilidade dos dados
+
+- **Status:** vigente
+- **Contexto:** a paleta anterior já separava entrada e saída por azul e laranja, mas usava o mesmo azul para `accent` e `in`, bordas de campo abaixo de 3:1 contra o fundo (`line`), foco feito com `accent` translúcido e séries de gráfico emprestadas de tokens com outro significado (`out`, `dot`, `muted`). Um valor de entrada e um botão tinham a mesma cor, e um campo vazio mal se via.
+- **Decisão:** nova paleta e regras de aplicação em [Cores, temas e destaques](arquitetura/cores-e-destaques.md): `accent` azul-marinho no claro e azul muito claro no escuro, distinto de `in`; tokens novos `line-strong` (borda de componente interativo, ≥ 4,5:1), `focus` (anel de foco), `in-bg`/`in-ink` e `out-bg`/`out-ink` (etiquetas de tipo), `chart-1` a `chart-5` (séries categóricas); `danger` carmim, afastado de `out`; textura listrada nas barras de saída. A troca é só de atributos visuais: componentes, posições funcionais e comportamento ficam como estão. A fonte continua a IBM Plex Sans.
+- **Alternativas descartadas:**
+  - Verde e vermelho para entrada e saída: o par mais confundido na deuteranopia e na protanopia.
+  - Atkinson Hyperlegible, usada no protótipo: troca de dependência nos dois apps fora do escopo de cores e sem garantia de algarismos tabulares, exigidos pela [desktop §7.4](arquitetura/desktop.md#74-sinal-tipográfico-e-algarismos-tabulares).
+  - Tema de alto contraste já nesta entrega: cabe no mesmo mecanismo de variáveis, mas dobraria a revisão de telas; fica para depois.
+- **Consequências:** `in` e `out` continuam com luminância próxima entre si, o que obriga sinal, seta e textura como segundo canal; mais tokens para manter nos dois temas, protegidos por um teste de contraste dos pares de texto. Reabriria: um tema de alto contraste, ou a adoção de uma fonte de legibilidade com algarismos tabulares.
+
+<a id="adr-96"></a>
+
+## 96. Ícones como segundo canal, e ícone escolhido por categoria
+
+- **Status:** vigente
+- **Contexto:** o desktop usava ícones só em controles (chevrons, fechar, check) e o menu lateral de 15 itens era só texto; o celular tinha 11 desenhos próprios. As regras de cor ([ADR 95](#adr-95)) já pediam seta na escolha de entrada/saída e ícone de alerta no erro, sem que existissem. As categorias se distinguiam só pelo nome.
+- **Decisão:** convenção de ícones em [desktop §7.8](arquitetura/desktop.md#78-ícones), válida nos dois apps: ícone sempre ao lado do texto, decorativo, no menu lateral, nas ações de criar/editar/excluir/importar/copiar, na escolha de tipo, no erro de campo e no estado vazio. Toda categoria ganha um ícone de um conjunto fechado de chaves guardado em `transaction_categories.icon` (migration `0011`), trocado pela rota `categories.update` ([Categorias e tags §2.5](regras-de-negocio/categorias-e-tags.md#25-ícone-da-categoria)). O desktop desenha com `lucide-react`; o celular mantém o `Icon.tsx` próprio, com os desenhos novos copiados do lucide.
+- **Alternativas descartadas:**
+  - `lucide-react-native` no celular: igualaria os desenhos por dependência, mas substituiria o `Icon.tsx` inteiro; copiar os SVGs dá o mesmo resultado sem dependência nova, por decisão do usuário.
+  - Ícone livre por categoria (emoji ou desenho do usuário): emoji muda de desenho entre sistemas e não segue a cor do tema.
+  - `CHECK` com a lista de chaves na coluna: cada ícone novo pediria recriar a tabela no SQLite; o núcleo valida, e lê chave desconhecida como `other`.
+  - Rota própria `categories.setIcon`: o ícone opcional em `categories.update` não muda a invalidação nem o mapa de rotas.
+- **Consequências:** um ícone de categoria novo pede a chave no núcleo, o nome no `client` e o desenho nos dois apps; os três `Record` sobre a união quebram a compilação se faltar algum. Os testes de ponta a ponta procuram os botões de criar pelo texto sem o `+` ("Nova conta"), com `exact`. Reabriria: ícone também na subcategoria, ou no seletor de subcategoria e nas linhas de lançamento.
+

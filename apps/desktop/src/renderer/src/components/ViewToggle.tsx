@@ -18,8 +18,8 @@ export function ViewToggle({ pressed, onClick, children }: { readonly pressed: b
             aria-pressed={pressed}
             onClick={onClick}
             className={cn(
-                'rounded-6 border px-2.5 py-1.25 text-13 outline-none focus-visible:ring-[3px] focus-visible:ring-accent/50',
-                pressed ? 'border-accent bg-soft text-soft-ink' : 'border-line bg-surface text-ink hover:bg-surface2',
+                'rounded-6 border px-2.5 py-1.25 text-13 outline-none focus-visible:ring-[3px] focus-visible:ring-focus',
+                pressed ? 'border-accent bg-soft text-soft-ink' : 'border-line-strong bg-surface text-ink hover:bg-surface2',
             )}
         >
             {children}

@@ -25,9 +25,10 @@ import { TextField } from '../ui/TextField.tsx';
 
 /**
  * Cor de cada sócio na barra e na lista, pela posição (`PARTNER_COLOR_COUNT` do `client`), as
- * mesmas do desktop: o sócio tem a mesma cor nas duas telas.
+ * mesmas do desktop: o sócio tem a mesma cor nas duas telas. É a paleta categórica dos
+ * gráficos, e não `out`, que confundiria um sócio com saída de dinheiro (cores-e-destaques §2.5).
  */
-const PARTNER_COLORS: readonly string[] = ['bg-accent', 'bg-out', 'bg-muted', 'bg-dot'];
+const PARTNER_COLORS: readonly string[] = ['bg-chart-1', 'bg-chart-2', 'bg-chart-3', 'bg-chart-4'];
 
 /** Fundo e texto do aviso da soma, pelo estado: a cor acompanha o texto, nunca o substitui. */
 const STATUS_TONE: Readonly<Record<PartnerRosterView['status']['kind'], string>> = {

@@ -54,6 +54,7 @@ export { feedsGoal, movesToDestination, originEffect, TRANSACTION_TYPES, withdra
 // ao gravar, para que a prévia aprovada nunca discorde do que entra no banco (importacao §2).
 export { analyzeImport, type ImportAccountUse, type ImportAnalysis, type ImportCategoryUse, type ImportCreditCardUse, type ImportIssue, type ImportIssueReason, type ImportSource, type PlannedRow, type PlannedSeries } from './domain/import/ImportAnalysis.ts';
 export { IMPORT_TRANSACTION_TYPES, type ImportOptions, type ImportRepetition, type ImportRow, type ImportTransactionType } from './domain/import/ImportRow.ts';
+export { CATEGORY_ICONS, type CategoryIcon } from './domain/category/CategoryIcon.ts';
 export { RECURRENCE_FREQUENCIES, type RecurrenceFrequency } from './domain/recurrence/RecurrenceSchedule.ts';
 // Sincronização: as portas de rede que cada plataforma implementa, o coordenador que a tela de
 // Dispositivos abre e fecha, e os tipos que a tela mostra (sincronizacao §5.5 e §6.4).

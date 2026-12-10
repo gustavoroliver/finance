@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { updateCategoryRequest } from '../../src/requests/categoryRequests.ts';
 import { TestWorld } from '../support/TestWorld.ts';
 
 /**
@@ -58,6 +59,29 @@ describe('cadastro de categorias (categorias-e-tags §2)', () => {
         expect((await world.ok('subCategories.update', { id: market, name: 'mercado' })).name).toBe('mercado');
         const error = await world.failure('subCategories.update', { id: market, name: 'Restaurantes' });
         expect(error.code).toBe('CONFLICT');
+    });
+});
+
+describe('ícone da categoria (categorias-e-tags §2.5)', () => {
+    it('nasce com o ícone padrão, troca pelo update e o update sem ícone o mantém', async () => {
+        const { world, profileId, categoryId } = await setup();
+        expect((await world.ok('categories.tree', { profileId }))[0]?.icon).toBe('other');
+
+        expect((await world.ok('categories.update', { id: categoryId, name: 'Alimentação', icon: 'food' })).icon).toBe('food');
+        const renamed = await world.ok('categories.update', { id: categoryId, name: 'Comida' });
+        expect(renamed).toMatchObject({ name: 'Comida', icon: 'food' });
+    });
+
+    it('recusa chave fora do conjunto antes de gravar', async () => {
+        const { categoryId } = await setup();
+        expect(updateCategoryRequest.safeParse({ id: categoryId, name: 'Alimentação', icon: 'rocket' }).success).toBe(false);
+        expect(updateCategoryRequest.safeParse({ id: categoryId, name: 'Alimentação', icon: 'food' }).success).toBe(true);
+    });
+
+    it('chave gravada que esta versão não conhece é lida como o ícone padrão', async () => {
+        const { world, profileId, categoryId } = await setup();
+        world.database.run('UPDATE transaction_categories SET icon = :icon WHERE id = :id', { icon: 'rocket', id: categoryId });
+        expect((await world.ok('categories.tree', { profileId }))[0]?.icon).toBe('other');
     });
 });
 

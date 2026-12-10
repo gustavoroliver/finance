@@ -1,11 +1,14 @@
 import type { CategoryId, ProfileId } from '../shared/ids.ts';
 import { requireName } from '../shared/names.ts';
+import type { CategoryIcon } from './CategoryIcon.ts';
 
 /** Dados de uma categoria, já validados e tipados. */
 export interface CategoryProps {
     readonly id: CategoryId;
     readonly profileId: ProfileId;
     readonly name: string;
+    /** Ícone da lista e dos seletores (categorias-e-tags §2.5). */
+    readonly icon: CategoryIcon;
 }
 
 /**
@@ -18,6 +21,7 @@ export class Category implements CategoryProps {
     public readonly id: CategoryId;
     public readonly profileId: ProfileId;
     public readonly name: string;
+    public readonly icon: CategoryIcon;
 
     /**
      * @param props Dados da categoria; privado e congelado como as demais entidades.
@@ -26,6 +30,7 @@ export class Category implements CategoryProps {
         this.id = props.id;
         this.profileId = props.profileId;
         this.name = props.name;
+        this.icon = props.icon;
         Object.freeze(this);
     }
 
@@ -55,6 +60,16 @@ export class Category implements CategoryProps {
      * @throws {InvalidValueError} Quando o nome está vazio ou passa de 45 caracteres.
      */
     public rename(name: string): Category {
-        return new Category({ id: this.id, profileId: this.profileId, name: requireName(name) });
+        return new Category({ id: this.id, profileId: this.profileId, name: requireName(name), icon: this.icon });
+    }
+
+    /**
+     * O ícone não tem invariante além de ser do conjunto fechado, que o tipo já garante.
+     *
+     * @param icon Novo ícone.
+     * @return Uma nova categoria com o ícone trocado.
+     */
+    public withIcon(icon: CategoryIcon): Category {
+        return new Category({ id: this.id, profileId: this.profileId, name: this.name, icon });
     }
 }

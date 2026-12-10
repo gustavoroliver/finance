@@ -389,7 +389,7 @@ test('"+ Lançamento" em outra tela abre o diálogo; editar mês passado avisa o
     try {
         await completeFirstUse(page, { profileName: 'Pessoal', accountName: 'Nubank', openingBalance: '1.000,00' });
         await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Contas', exact: true }).dispatchEvent('click');
-        await page.getByRole('button', { name: '+ Lançamento' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Lançamento', exact: true }).dispatchEvent('click');
         const sheet = page.getByRole('dialog', { name: 'Novo lançamento' });
         await expect(sheet).toBeVisible();
         await sheet.getByLabel('Valor (BRL)').fill('80,00');

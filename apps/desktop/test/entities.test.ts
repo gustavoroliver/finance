@@ -12,12 +12,13 @@ describe('lista e detalhe de categorias (categorias-e-tags §5.1)', () => {
             id: home,
             profileId: 'p',
             name: 'Moradia',
+            icon: 'other',
             subCategories: [
                 { id: 'rent', categoryId: home, name: 'Aluguel', transactionCount: 4 },
                 { id: 'power', categoryId: home, name: 'Energia', transactionCount: 2 },
             ],
         },
-        { id: other, profileId: 'p', name: 'Outros', subCategories: [{ id: 'uber', categoryId: other, name: 'Uber', transactionCount: 1 }] },
+        { id: other, profileId: 'p', name: 'Outros', icon: 'other', subCategories: [{ id: 'uber', categoryId: other, name: 'Uber', transactionCount: 1 }] },
     ];
 
     it('a URL só aceita um id de categoria; o resto é descartado', () => {

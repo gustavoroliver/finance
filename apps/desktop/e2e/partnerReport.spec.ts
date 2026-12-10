@@ -160,7 +160,7 @@ test('por sócio: aportes de todos os períodos, acerto, entradas sem sócio e o
         await expect(entries.getByRole('row', { name: /Pix do Gustavo/ })).toHaveCount(0);
 
         // O campo de sócio só existe na receita; o aporte de R$ 500,00 do Matheus equilibra o acerto.
-        await page.getByRole('button', { name: '+ Lançamento' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Lançamento', exact: true }).dispatchEvent('click');
         const form = page.getByRole('dialog', { name: 'Novo lançamento' });
         await expect(form.getByLabel('Sócio que aportou')).toHaveCount(0);
         await form.getByRole('radio', { name: 'Receita' }).dispatchEvent('click');

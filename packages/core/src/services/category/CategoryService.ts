@@ -1,4 +1,5 @@
 import { Category } from '../../domain/category/Category.ts';
+import { DEFAULT_CATEGORY_ICON } from '../../domain/category/CategoryIcon.ts';
 import { SUGGESTED_CATEGORIES } from '../../domain/category/suggestedCategories.ts';
 import { SubCategory } from '../../domain/category/SubCategory.ts';
 import { BusinessRuleViolation, NameConflictError, NotFoundError } from '../../domain/shared/errors.ts';
@@ -12,7 +13,7 @@ import type {
     CreateCategoryCommand,
     CreateSubCategoryCommand,
     DeleteCategoryCommand,
-    RenameCategoryCommand,
+    UpdateCategoryCommand,
     RenameSubCategoryCommand,
 } from './CategoryCommands.ts';
 import type { CategoryTree } from './CategoryTree.ts';
@@ -73,7 +74,7 @@ export class CategoryService {
     public createCategory(command: CreateCategoryCommand): Category {
         return this.unitOfWork.run(() => {
             this.profiles.require(command.profileId);
-            const category = Category.create({ id: CategoryId(this.ids.random()), profileId: command.profileId, name: command.name });
+            const category = Category.create({ id: CategoryId(this.ids.random()), profileId: command.profileId, name: command.name, icon: DEFAULT_CATEGORY_ICON });
             this.assertCategoryNameFree(category);
             this.categories.saveCategory(category);
             return this.requireCategory(category.id);
@@ -81,19 +82,21 @@ export class CategoryService {
     }
 
     /**
-     * @param command Categoria e novo nome.
-     * @return A categoria renomeada.
+     * @param command Categoria, novo nome e, se mudou, o novo ícone.
+     * @return A categoria atualizada.
      * @throws {NotFoundError} Quando a categoria não existe.
      * @throws {NameConflictError} Quando outra categoria do perfil já tem o nome.
      */
-    public renameCategory(command: RenameCategoryCommand): Category {
+    public updateCategory(command: UpdateCategoryCommand): Category {
         return this.unitOfWork.run(() => {
-            const renamed = this.requireCategory(command.id).rename(command.name);
+            const current = this.requireCategory(command.id);
+            const renamed = current.rename(command.name).withIcon(command.icon ?? current.icon);
             this.assertCategoryNameFree(renamed);
             this.categories.saveCategory(renamed);
             return this.requireCategory(renamed.id);
         });
     }
+
 
     /**
      * Regra de negócio (Categorias): nomes de subcategoria são únicos dentro da categoria,
@@ -187,7 +190,7 @@ export class CategoryService {
                 if (existing.some((category) => sameName(category.name, suggestion.name))) {
                     continue;
                 }
-                const category = Category.create({ id: CategoryId(this.ids.random()), profileId, name: suggestion.name });
+                const category = Category.create({ id: CategoryId(this.ids.random()), profileId, name: suggestion.name, icon: suggestion.icon });
                 this.categories.saveCategory(category);
                 for (const name of suggestion.subCategories) {
                     this.categories.saveSubCategory(SubCategory.create({ id: SubCategoryId(this.ids.random()), categoryId: category.id, profileId, name }));

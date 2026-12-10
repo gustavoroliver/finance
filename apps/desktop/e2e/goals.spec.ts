@@ -61,7 +61,7 @@ test('meta: criar, vincular uma receita pelo lançamento, progresso, editar e ex
         await openGoals(page);
         await expect(page.getByText('Nenhuma meta', { exact: true })).toBeVisible();
 
-        await page.getByRole('button', { name: '+ Nova meta' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Nova meta', exact: true }).dispatchEvent('click');
         const dialog = page.getByRole('dialog', { name: 'Nova meta' });
         await dialog.getByRole('button', { name: 'Criar meta' }).dispatchEvent('click');
         await expect(dialog.getByLabel('Nome')).toHaveAccessibleDescription('Informe o nome da meta.');
@@ -79,7 +79,7 @@ test('meta: criar, vincular uma receita pelo lançamento, progresso, editar e ex
         await expect(page.getByRole('region', { name: 'Transações vinculadas' })).toContainText('Nenhuma transação paga vinculada ainda.');
 
         // Receita paga hoje, vinculada pelo campo "Meta", que só aparece em receita e transferência.
-        await page.getByRole('button', { name: '+ Lançamento' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Lançamento', exact: true }).dispatchEvent('click');
         const form = page.getByRole('dialog', { name: 'Novo lançamento' });
         await expect(form.getByLabel('Meta')).toHaveCount(0);
         await form.getByRole('radio', { name: 'Receita' }).dispatchEvent('click');
@@ -174,7 +174,7 @@ test('meta vinculada a conta mede o saldo; a transferência de retirada desconta
         await page.reload();
         await openGoals(page);
 
-        await page.getByRole('button', { name: '+ Nova meta' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Nova meta', exact: true }).dispatchEvent('click');
         const dialog = page.getByRole('dialog', { name: 'Nova meta' });
         await dialog.getByLabel('Nome').fill('Casa');
         await dialog.getByRole('radio', { name: 'Saldo de uma conta' }).dispatchEvent('click');
@@ -190,7 +190,7 @@ test('meta vinculada a conta mede o saldo; a transferência de retirada desconta
         await expect(page.getByRole('link', { name: 'Ver extrato da conta →' })).toBeVisible();
 
         // Retirada da reserva para um imprevisto: sai do Tesouro e desconta da meta "Reserva".
-        await page.getByRole('button', { name: '+ Lançamento' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Lançamento', exact: true }).dispatchEvent('click');
         const form = page.getByRole('dialog', { name: 'Novo lançamento' });
         await form.getByRole('radio', { name: 'Transferência' }).dispatchEvent('click');
         await form.getByLabel('Valor (BRL)').fill('300,00');
@@ -229,7 +229,7 @@ test('meta vinculada a conta mede o saldo; a transferência de retirada desconta
  * @param value Valor-alvo em pt-BR.
  */
 async function createGoal(page: Page, name: string, value: string): Promise<void> {
-    await page.getByRole('button', { name: '+ Nova meta' }).dispatchEvent('click');
+    await page.getByRole('button', { name: 'Nova meta', exact: true }).dispatchEvent('click');
     const dialog = page.getByRole('dialog', { name: 'Nova meta' });
     await dialog.getByLabel('Nome').fill(name);
     await dialog.getByLabel('Valor-alvo (BRL)').fill(value);
@@ -247,7 +247,7 @@ test('visualizações de Metas: atingida e arquivada saem das ativas, e o campo 
         await createGoal(page, 'Carro', '50.000,00');
 
         // Receita que atinge a Viagem.
-        await page.getByRole('button', { name: '+ Lançamento' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Lançamento', exact: true }).dispatchEvent('click');
         const form = page.getByRole('dialog', { name: 'Novo lançamento' });
         await form.getByRole('radio', { name: 'Receita' }).dispatchEvent('click');
         await form.getByLabel('Valor (BRL)').fill('100,00');
@@ -282,7 +282,7 @@ test('visualizações de Metas: atingida e arquivada saem das ativas, e o campo 
         await expect(list.getByRole('link')).toHaveText([/^Curso/]);
 
         // No lançamento novo: as atingidas num grupo à parte, e a arquivada fora.
-        await page.getByRole('button', { name: '+ Lançamento' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Lançamento', exact: true }).dispatchEvent('click');
         const next = page.getByRole('dialog', { name: 'Novo lançamento' });
         await next.getByRole('radio', { name: 'Receita' }).dispatchEvent('click');
         await next.getByLabel('Meta').press('Enter');

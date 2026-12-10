@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { CategoryDeletionSheet } from '../registries/CategoryDeletionSheet.tsx';
+import { CategoryBadge, CategoryIconSheet } from '../registries/CategoryIconSheet.tsx';
 import { NameSheet } from '../registries/NameSheet.tsx';
 import { useActiveProfile } from '../shell/ActiveProfile.tsx';
 import { ROUTES } from '../shell/routes.ts';
@@ -23,6 +24,7 @@ const SUB_CATEGORY_NAME_LABEL = 'o nome da subcategoria';
 /** Folha aberta no detalhe. */
 type CategorySheet =
     | { readonly mode: 'actions' }
+    | { readonly mode: 'icon' }
     | { readonly mode: 'rename' }
     | { readonly mode: 'subActions'; readonly subCategory: SubCategoryUsageResponse }
     | { readonly mode: 'renameSub'; readonly subCategory: SubCategoryUsageResponse }
@@ -115,9 +117,20 @@ export function CategoryDetailScreen(): ReactNode {
         <ScreenHeader
             back
             left={
-                <View className="min-w-0 flex-1">
-                    <AppText accessibilityRole="header" className="text-17 font-semibold" numberOfLines={1}>{category.name}</AppText>
-                    <AppText className="text-12 text-muted">Categoria</AppText>
+                <View className="min-w-0 flex-1 flex-row items-center gap-3">
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Trocar o ícone de ${category.name}`}
+                        onPress={() => {
+                            setSheet({ mode: 'icon' });
+                        }}
+                    >
+                        <CategoryBadge icon={category.icon} large />
+                    </Pressable>
+                    <View className="min-w-0 flex-1">
+                        <AppText accessibilityRole="header" className="text-17 font-semibold" numberOfLines={1}>{category.name}</AppText>
+                        <AppText className="text-12 text-muted">Categoria</AppText>
+                    </View>
                 </View>
             }
             actions={
@@ -174,6 +187,13 @@ export function CategoryDetailScreen(): ReactNode {
             {sheet?.mode === 'actions' && (
                 <Sheet open title={category.name} onClose={close}>
                     <Button
+                        label="Trocar ícone"
+                        variant="secondary"
+                        onPress={() => {
+                            setSheet({ mode: 'icon' });
+                        }}
+                    />
+                    <Button
                         label="Renomear"
                         variant="secondary"
                         onPress={() => {
@@ -189,6 +209,7 @@ export function CategoryDetailScreen(): ReactNode {
                     />
                 </Sheet>
             )}
+            {sheet?.mode === 'icon' && <CategoryIconSheet category={category} onClose={close} />}
             {sheet?.mode === 'rename' && (
                 <NameSheet
                     title={`Renomear ${category.name}`}

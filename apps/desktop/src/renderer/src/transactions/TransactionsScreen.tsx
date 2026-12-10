@@ -44,6 +44,7 @@ import {
     parseTransactionsSearch,
     withFilters,
 } from './transactionsSearch.ts';
+import { PlusIcon, UploadIcon } from 'lucide-react';
 
 /** Colunas da listagem em Transações: o mês inteiro do perfil, com a conta ou o cartão de cada linha. */
 const COLUMNS: readonly MovementColumn[] = ['date', 'name', 'category', 'container', 'amount', 'situation', 'recurring'];
@@ -156,7 +157,7 @@ export function TransactionsScreen(): ReactNode {
                 <h1 className="text-24 font-semibold">Transações</h1>
                 {/* Entrada da importação (importacao §8). */}
                 <Button variant="outline" size="sm" className="border-line text-13 font-normal" asChild>
-                    <Link to="/settings/import">Importar arquivo…</Link>
+                    <Link to="/settings/import"><UploadIcon aria-hidden="true" />Importar arquivo…</Link>
                 </Button>
             </div>
             <FilterBar
@@ -542,7 +543,7 @@ function EmptyTable({
     ) : (
         <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
             <p className="text-muted">Nenhum lançamento em {formatMonthShort(period)}.</p>
-            <Button onClick={onNew}>+ Lançamento</Button>
+            <Button onClick={onNew}><PlusIcon aria-hidden="true" />Lançamento</Button>
         </div>
     );
 }

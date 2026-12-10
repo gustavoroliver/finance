@@ -61,7 +61,7 @@ async function openPartners(page: Page): Promise<void> {
  */
 async function addPartner(page: Page, name: string): Promise<void> {
     await page.getByLabel('Nome do novo sócio').fill(name);
-    await page.getByRole('button', { name: '+ Adicionar' }).dispatchEvent('click');
+    await page.getByRole('button', { name: 'Adicionar', exact: true }).dispatchEvent('click');
     await expect(page.getByLabel(`Participação de ${name}`)).toHaveValue('0');
 }
 

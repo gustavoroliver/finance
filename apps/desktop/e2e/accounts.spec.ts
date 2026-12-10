@@ -194,7 +194,7 @@ test('conta: transferência recebida, editar, desativar pelo menu, mês sem movi
         await expect(list.getByRole('link', { name: /^Tesouro/ })).toHaveCount(0);
         await expect(list.getByRole('link', { name: /^Nubank/ })).toHaveAttribute('aria-current', 'page');
 
-        await page.getByRole('button', { name: '+ Nova conta' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Nova conta', exact: true }).dispatchEvent('click');
         await page.getByLabel('Nome', { exact: true }).fill('Itaú');
         await page.getByRole('button', { name: 'Criar conta' }).dispatchEvent('click');
         await expect(page.getByRole('heading', { name: /^Itaú — extrato de/, level: 2 })).toBeVisible();

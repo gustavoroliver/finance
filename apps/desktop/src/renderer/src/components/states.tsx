@@ -1,5 +1,6 @@
 import { describeError, type CoreCallError } from '@finance/client';
 import type { UseQueryResult } from '@tanstack/react-query';
+import { InboxIcon, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
@@ -75,11 +76,24 @@ export function ErrorState({ error, onRetry }: { readonly error: CoreCallError; 
  * @param props.title O que está vazio.
  * @param props.description Por que está vazio ou o que fazer.
  * @param props.action Botão ou link do próximo passo.
+ * @param props.icon Ícone do que está vazio, o mesmo do menu quando é uma lista de cadastro, para
+ * o aviso se ligar à tela de relance; a caixa vazia genérica quando omitido.
  * @return O aviso centralizado na área de conteúdo.
  */
-export function EmptyState({ title, description, action }: { readonly title: string; readonly description?: string; readonly action?: ReactNode }): ReactNode {
+export function EmptyState({
+    title,
+    description,
+    action,
+    icon: Icon = InboxIcon,
+}: {
+    readonly title: string;
+    readonly description?: string;
+    readonly action?: ReactNode;
+    readonly icon?: LucideIcon;
+}): ReactNode {
     return (
         <div className="flex flex-col items-center gap-2 rounded-10 border border-dashed border-line bg-surface2 px-6 py-12 text-center">
+            <Icon aria-hidden="true" className="mb-1 size-6 text-muted" />
             <p className="font-medium text-ink">{title}</p>
             {description !== undefined && <p className="max-w-120 text-13 text-muted">{description}</p>}
             {action !== undefined && <div className="mt-2">{action}</div>}

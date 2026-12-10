@@ -123,7 +123,7 @@ export function StatementScreen(): ReactNode {
                 <div className="flex items-center gap-2.5">
                     <span className="text-12 text-muted">Ver como</span>
                     <div role="group" aria-label="Visualização" className="flex gap-1.5">
-                        <Link to="/transactions" search={listSearch} className="rounded-6 border border-line bg-surface px-2.5 py-1.25 text-13 text-ink outline-none hover:bg-surface2 focus-visible:ring-[3px] focus-visible:ring-accent/50">
+                        <Link to="/transactions" search={listSearch} className="rounded-6 border border-line bg-surface px-2.5 py-1.25 text-13 text-ink outline-none hover:bg-surface2 focus-visible:ring-[3px] focus-visible:ring-focus">
                             Lista
                         </Link>
                         <ViewToggle pressed onClick={() => undefined}>
@@ -607,7 +607,7 @@ function DayButton({ cell, heat, selected, onSelect }: { readonly cell: ValueCel
             aria-pressed={selected}
             onClick={onSelect}
             className={cn(
-                'block h-7 w-full px-2 text-right font-semibold whitespace-nowrap outline-none hover:ring-2 hover:ring-accent hover:ring-inset focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
+                'block h-7 w-full px-2 text-right font-semibold whitespace-nowrap outline-none hover:ring-2 hover:ring-accent hover:ring-inset focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset',
                 TONE_STYLES[cell.tone],
                 STATE_STYLES[cell.state],
                 heat && heatOf(cell),

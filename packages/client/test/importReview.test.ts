@@ -90,7 +90,7 @@ describe('revisão da importação (importacao §5)', () => {
             ['p2', 2, ['Empresa']],
         ]);
         const trees = new Map<string, readonly CategoryBranchResponse[]>([
-            ['p1', [{ id: 'k1', profileId: 'p1', name: 'moradia', subCategories: [{ id: 's1', categoryId: 'k1', name: 'Mercado', transactionCount: 0 }] }]],
+            ['p1', [{ id: 'k1', profileId: 'p1', name: 'moradia', icon: 'other', subCategories: [{ id: 's1', categoryId: 'k1', name: 'Mercado', transactionCount: 0 }] }]],
         ]);
         expect(profileCategories(ANALYSIS, state, [PERSONAL, BUSINESS], EXISTING, trees)).toEqual([
             { profile: PERSONAL, existing: ['Moradia › Mercado'], created: ['Compras › Livros'] },

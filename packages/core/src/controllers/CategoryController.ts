@@ -12,8 +12,8 @@ import {
     createSubCategoryRequest,
     deleteCategoryRequest,
     deleteSubCategoryRequest,
-    renameCategoryRequest,
     renameSubCategoryRequest,
+    updateCategoryRequest,
 } from '../requests/categoryRequests.ts';
 import type { CategoryService } from '../services/category/CategoryService.ts';
 import { handle, type CoreResult, type UnexpectedErrorListener } from './CoreResult.ts';
@@ -46,11 +46,11 @@ export class CategoryController {
     }
 
     /**
-     * @param raw Entrada com a categoria e o novo nome.
-     * @return A categoria renomeada.
+     * @param raw Entrada com a categoria, o nome e, opcionalmente, o novo ícone.
+     * @return A categoria atualizada.
      */
-    public renameCategory(raw: unknown): Promise<CoreResult<CategoryResponse>> {
-        return handle(renameCategoryRequest, raw, (command) => toCategoryResponse(this.categories.renameCategory(command)), this.onUnexpected);
+    public updateCategory(raw: unknown): Promise<CoreResult<CategoryResponse>> {
+        return handle(updateCategoryRequest, raw, (command) => toCategoryResponse(this.categories.updateCategory(command)), this.onUnexpected);
     }
 
     /**

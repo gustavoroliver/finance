@@ -59,16 +59,19 @@ import { useReferenceMonth } from '../shell/useReferenceMonth.ts';
 import { useThemeColor } from '../theme/ThemeRoot.tsx';
 import { AppText } from '../ui/AppText.tsx';
 import { Button } from '../ui/Button.tsx';
-import { FormGroup, FormRow, RowInput, RowSelect, Segmented, toFieldErrors } from '../ui/form.tsx';
+import { FormGroup, FormRow, RowInput, RowSelect, Segmented, toFieldErrors, type SegmentOption } from '../ui/form.tsx';
 import { RowDate, RowMultiSelect, RowSearchSelect } from '../ui/pickers.tsx';
 import { RepeatRow, ScopeSheet, SeriesReviewSheet } from './series.tsx';
 import type { SelectOption } from '../ui/Select.tsx';
 
-/** Tipos de lançamento, com os rótulos curtos que cabem na linha. */
-const TYPES: readonly SelectOption<TransactionFormValues['type']>[] = [
-    { value: 'income', label: 'Receita' },
-    { value: 'expense', label: 'Despesa' },
-    { value: 'transference', label: 'Transf.' },
+/**
+ * Tipos de lançamento, com os rótulos curtos que cabem na linha, a seta e as cores de entrada e
+ * saída; a transferência fica neutra, com o `⇄` (cores-e-destaques §4.4 e §7.4).
+ */
+const TYPES: readonly SegmentOption<TransactionFormValues['type']>[] = [
+    { value: 'income', label: 'Receita', icon: 'arrowUp', tone: 'in' },
+    { value: 'expense', label: 'Despesa', icon: 'arrowDown', tone: 'out' },
+    { value: 'transference', label: 'Transf.', icon: 'transfer' },
 ];
 
 /** Atalho "Débito / Crédito" da despesa nova (transacoes §4.2). */

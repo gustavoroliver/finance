@@ -2,6 +2,7 @@ import { compareMovementRows, partialPaymentWording, type MovementColumn, type M
 import { createColumnHelper, createSortedRowModel, rowSortingFeature, tableFeatures, useTable, type SortFn, type SortingState } from '@tanstack/react-table';
 import { Link } from '@tanstack/react-router';
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -301,6 +302,7 @@ function RowContextMenu({ row, actions }: { readonly row: MovementRow; readonly 
                     actions.open(target);
                 }}
             >
+                <PencilIcon aria-hidden="true" />
                 Editar
                 <ContextMenuShortcut>Enter</ContextMenuShortcut>
             </ContextMenuItem>
@@ -328,6 +330,7 @@ function RowContextMenu({ row, actions }: { readonly row: MovementRow; readonly 
                     actions.remove(target);
                 }}
             >
+                <Trash2Icon aria-hidden="true" />
                 Excluir…
                 <ContextMenuShortcut>Del</ContextMenuShortcut>
             </ContextMenuItem>
@@ -381,7 +384,7 @@ function GridRow({
             aria-selected={selected}
             data-state={editing ? 'selected' : undefined}
             className={cn(
-                'cursor-pointer border-line2 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
+                'cursor-pointer border-line2 outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset',
                 row.muted && 'text-ink2',
                 (selected || editing) && 'bg-soft hover:bg-soft',
             )}
@@ -473,7 +476,7 @@ function Situation({ row, actions }: { readonly row: MovementRow; readonly actio
             tabIndex={-1}
             title={target.transaction.paid ? 'Voltar a pendente (P)' : 'Marcar como pago hoje (P)'}
             aria-label={target.transaction.paid ? `${situation.text}: voltar “${row.name}” a pendente` : `${situation.text}: marcar “${row.name}” como pago`}
-            className={cn('-mx-1.5 rounded-4 px-1.5 py-0.5 hover:bg-surface2 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none', tone)}
+            className={cn('-mx-1.5 rounded-4 px-1.5 py-0.5 hover:bg-surface2 hover:underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none', tone)}
             onClick={(event) => {
                 // Alterna o pagamento sem abrir a edição da linha.
                 event.stopPropagation();
@@ -518,6 +521,7 @@ function RowMenu({ row, actions }: { readonly row: MovementRow; readonly actions
                                 actions.open(target);
                             }}
                         >
+                            <PencilIcon aria-hidden="true" />
                             Editar
                             <DropdownMenuShortcut>Enter</DropdownMenuShortcut>
                         </DropdownMenuItem>
@@ -545,6 +549,7 @@ function RowMenu({ row, actions }: { readonly row: MovementRow; readonly actions
                                 actions.remove(target);
                             }}
                         >
+                            <Trash2Icon aria-hidden="true" />
                             Excluir…
                             <DropdownMenuShortcut>Del</DropdownMenuShortcut>
                         </DropdownMenuItem>

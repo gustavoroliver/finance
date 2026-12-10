@@ -30,8 +30,9 @@ export function Sidebar(): ReactNode {
                             <Link
                                 to={item.to}
                                 aria-current={active ? 'page' : undefined}
-                                className={cn('block rounded-6 px-3 py-2.25 text-ink hover:bg-surface2', active && 'bg-soft font-medium text-soft-ink hover:bg-soft')}
+                                className={cn('flex items-center gap-2.5 rounded-6 px-3 py-2.25 text-ink hover:bg-surface2', active && 'bg-soft font-medium text-soft-ink hover:bg-soft')}
                             >
+                                <item.icon aria-hidden="true" className={cn('size-4 shrink-0 text-ink2', active && 'text-soft-ink')} />
                                 {item.label}
                             </Link>
                         </li>

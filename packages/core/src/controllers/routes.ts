@@ -43,8 +43,8 @@ import type {
     createSubCategoryRequest,
     deleteCategoryRequest,
     deleteSubCategoryRequest,
-    renameCategoryRequest,
     renameSubCategoryRequest,
+    updateCategoryRequest,
 } from '../requests/categoryRequests.ts';
 import type { createCreditCardRequest, creditCardIdRequest, listCreditCardsRequest, updateCreditCardRequest } from '../requests/creditCardRequests.ts';
 import type { verifyBalancesRequest } from '../requests/integrityRequests.ts';
@@ -125,7 +125,7 @@ export interface CoreRoutes {
     'creditCards.delete': { input: z.input<typeof creditCardIdRequest>; output: null };
     'categories.tree': { input: z.input<typeof categoryTreeRequest>; output: readonly CategoryBranchResponse[] };
     'categories.create': { input: z.input<typeof createCategoryRequest>; output: CategoryResponse };
-    'categories.update': { input: z.input<typeof renameCategoryRequest>; output: CategoryResponse };
+    'categories.update': { input: z.input<typeof updateCategoryRequest>; output: CategoryResponse };
     'categories.delete': { input: z.input<typeof deleteCategoryRequest>; output: null };
     'subCategories.create': { input: z.input<typeof createSubCategoryRequest>; output: SubCategoryResponse };
     'subCategories.update': { input: z.input<typeof renameSubCategoryRequest>; output: SubCategoryResponse };

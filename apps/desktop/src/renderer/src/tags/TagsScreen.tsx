@@ -1,7 +1,7 @@
 import { formatDate, formatMoney, readNameForm, reportRejection, useCoreMutation, useTags } from '@finance/client';
 import type { TagUsageResponse } from '@finance/core';
 import { Link } from '@tanstack/react-router';
-import { XIcon } from 'lucide-react';
+import { TagIcon, Trash2Icon, XIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { SectionHeader } from '@/components/entityUi';
@@ -34,7 +34,7 @@ export function TagsScreen(): ReactNode {
             <QueryState query={query}>
                 {(tags) =>
                     tags.length === 0 ? (
-                        <EmptyState title="Nenhuma tag" description="Crie a primeira tag no campo acima. Depois, marque os lançamentos com ela em Transações." />
+                        <EmptyState icon={TagIcon} title="Nenhuma tag" description="Crie a primeira tag no campo acima. Depois, marque os lançamentos com ela em Transações." />
                     ) : (
                         <div className="grid grid-cols-5 items-start gap-4">
                             <TagTable tags={tags} selectedId={selected?.id ?? null} onSelect={setSelectedId} />
@@ -291,6 +291,7 @@ function TagPanel({ tag, onClose }: { readonly tag: TagUsageResponse; readonly o
                             void destroy();
                         }}
                     >
+                        <Trash2Icon aria-hidden="true" />
                         Excluir tag
                     </Button>
                 </div>

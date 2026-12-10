@@ -3,6 +3,7 @@ import type { ReportDefinitionResponse } from '@finance/core';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { DetailPane, ListPane, PaneLayout } from '@/components/PaneLayout';
 import { QueryState, Skeleton } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -42,7 +43,7 @@ export function ReportsScreen(): ReactNode {
                     <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-3">
                         <h1 className="text-20 font-semibold">Relatórios</h1>
                         <Button asChild size="sm">
-                            <Link to="/reports/edit">+ Novo</Link>
+                            <Link to="/reports/edit"><PlusIcon aria-hidden="true" />Novo</Link>
                         </Button>
                     </div>
                 }
@@ -165,6 +166,7 @@ function ReportDetail({ report }: { readonly report: ReportDefinitionResponse })
                 <div className="flex shrink-0 gap-2">
                     <Button asChild variant="outline">
                         <Link to="/reports/edit" search={(previous: Readonly<Record<string, unknown>>) => ({ ...previous, report: report.id })}>
+                            <PencilIcon aria-hidden="true" />
                             Editar
                         </Link>
                     </Button>
@@ -176,6 +178,7 @@ function ReportDetail({ report }: { readonly report: ReportDefinitionResponse })
                             setDeleting(true);
                         }}
                     >
+                        <Trash2Icon aria-hidden="true" />
                         Excluir
                     </Button>
                 </div>

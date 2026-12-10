@@ -3,6 +3,8 @@ import type { NoteResponse } from '@finance/core';
 import { useBlocker, useSearch } from '@tanstack/react-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { ErrorText } from '@/components/form';
 import { SectionHeader } from '@/components/entityUi';
 import { QueryState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -204,7 +206,8 @@ export function NotesScreen(): ReactNode {
                             void openTarget({ mode: 'new' });
                         }}
                     >
-                        + Nova anotação
+                        <PlusIcon aria-hidden="true" />
+                        Nova anotação
                     </Button>
                 }
             />
@@ -382,16 +385,14 @@ function NoteEditor({
                         onChange={(event) => {
                             onChange(event.target.value);
                         }}
-                        className="min-h-105 w-full resize-y rounded-8 border border-line bg-bg p-4 text-15 leading-[1.6] outline-none focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-accent/50 aria-invalid:border-danger"
+                        className="min-h-105 w-full resize-y rounded-8 border border-line-strong bg-bg p-4 text-15 leading-[1.6] outline-none focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-focus aria-invalid:border-danger"
                     />
                     {error === null ? (
                         <p id="note-text-hint" className="text-12 text-muted">
                             Texto livre. A primeira linha aparece como título na lista.
                         </p>
                     ) : (
-                        <p id="note-text-error" className="text-12 text-danger">
-                            {error}
-                        </p>
+                        <ErrorText id="note-text-error">{error}</ErrorText>
                     )}
                 </div>
                 <div className="flex items-center justify-between gap-2.5">
@@ -406,6 +407,7 @@ function NoteEditor({
                                 setConfirmDelete(true);
                             }}
                         >
+                            <Trash2Icon aria-hidden="true" />
                             Excluir anotação
                         </Button>
                     )}
@@ -525,6 +527,7 @@ function NoteDeletionDialog({ note, onClose, onDeleted }: { readonly note: NoteR
                             );
                         }}
                     >
+                        <Trash2Icon aria-hidden="true" />
                         Excluir anotação
                     </Button>
                 </DialogFooter>

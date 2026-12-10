@@ -10,11 +10,11 @@ import { ViewToggle } from '@/components/ViewToggle';
 import { cn } from '@/lib/cn';
 
 /**
- * Cor de cada série, pela posição. São os tokens que a divisão de Sócios já usa para separar
- * quatro grupos (`accent`, `out`, `dot`, `muted`), mais `ink2` para "Outros": os tokens não têm
- * uma paleta de gráfico, e uma cor literal ficaria fora do `packages/tokens`.
+ * Cor de cada série, pela posição: a paleta categórica `chart-1` a `chart-5`, com a última para
+ * "Outros". Não usa `in` nem `out`, que significam entrada e saída e enganariam numa série que é
+ * só uma categoria (cores-e-destaques §2.5, §6.1).
  */
-const SERIES_COLORS: readonly ColorTokenName[] = ['accent', 'out', 'dot', 'muted', 'ink2'];
+const SERIES_COLORS: readonly ColorTokenName[] = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'];
 
 /** Altura de cada barra deitada, para que muitos grupos não esmaguem os rótulos. */
 const HORIZONTAL_ROW_HEIGHT = 36;

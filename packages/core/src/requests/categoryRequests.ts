@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { CATEGORY_ICONS } from '../domain/category/CategoryIcon.ts';
 import { CategoryId, ProfileId, SubCategoryId } from '../domain/shared/ids.ts';
 import type {
     CreateCategoryCommand,
     CreateSubCategoryCommand,
     DeleteCategoryCommand,
-    RenameCategoryCommand,
     RenameSubCategoryCommand,
+    UpdateCategoryCommand,
 } from '../services/category/CategoryCommands.ts';
 import { parsedText, registryNameField } from './fields.ts';
 
@@ -15,9 +16,10 @@ export const createCategoryRequest = z
     .strictObject({ profileId: parsedText(ProfileId), name: registryNameField })
     .transform((data): CreateCategoryCommand => ({ profileId: data.profileId, name: data.name }));
 
-export const renameCategoryRequest = z
-    .strictObject({ id: parsedText(CategoryId), name: registryNameField })
-    .transform((data): RenameCategoryCommand => ({ id: data.id, name: data.name }));
+/** `icon` ausente mantém o ícone atual; a tela que só renomeia não o envia. */
+export const updateCategoryRequest = z
+    .strictObject({ id: parsedText(CategoryId), name: registryNameField, icon: z.enum(CATEGORY_ICONS).optional() })
+    .transform((data): UpdateCategoryCommand => ({ id: data.id, name: data.name, icon: data.icon ?? null }));
 
 /** `moveTo` ausente vale para categoria sem lançamentos; com lançamentos, o Service o exige. */
 export const deleteCategoryRequest = z

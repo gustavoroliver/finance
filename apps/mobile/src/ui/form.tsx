@@ -1,8 +1,10 @@
+import type { ColorTokenName } from '@finance/tokens';
 import { useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 import type { FieldErrors, FieldValues, Path } from 'react-hook-form';
 import { useThemeColor } from '../theme/ThemeRoot.tsx';
 import { AppText } from './AppText.tsx';
+import { Icon, type IconName } from './Icon.tsx';
 import { OptionList, type SelectOption } from './Select.tsx';
 import { Sheet } from './Sheet.tsx';
 
@@ -53,6 +55,39 @@ export function FormGroup({ children }: { readonly children: ReactNode }): React
 }
 
 /**
+ * Mensagem de erro de campo, com o ícone de alerta. Regra de negócio (Destaques,
+ * cores-e-destaques §7.3): `danger` e `out` têm luminância próxima, então o erro vem sempre com o
+ * ícone, e não só com a cor, para não se confundir com um valor de saída.
+ *
+ * @param props.className Espaçamento do lugar onde a mensagem entra.
+ * @param props.children O que corrigir.
+ * @return A mensagem.
+ */
+export function ErrorText({ className = '', children }: { readonly className?: string; readonly children: string }): ReactNode {
+    return (
+        <View className={`flex-row items-start gap-1 ${className}`}>
+            <View className="pt-px">
+                <Icon name="alert" size={14} tone="danger" />
+            </View>
+            <AppText className="flex-1 text-12 text-danger">{children}</AppText>
+        </View>
+    );
+}
+
+/** Fundo, borda e texto do segmento escolhido de cada tom (cores-e-destaques §7.4). */
+const SEGMENT_TONES = {
+    neutral: { box: 'bg-surface', text: 'font-semibold text-ink', icon: 'ink' },
+    in: { box: 'border-2 border-in bg-in-bg', text: 'font-semibold text-in-ink', icon: 'in-ink' },
+    out: { box: 'border-2 border-out bg-out-bg', text: 'font-semibold text-out-ink', icon: 'out-ink' },
+} as const satisfies Record<string, { readonly box: string; readonly text: string; readonly icon: ColorTokenName }>;
+
+/** Escolha do `Segmented`, que pode trazer um ícone e o tom de entrada ou saída quando escolhida. */
+export interface SegmentOption<T extends string> extends SelectOption<T> {
+    readonly icon?: IconName;
+    readonly tone?: keyof typeof SEGMENT_TONES;
+}
+
+/**
  * Linha de formulário: rótulo à esquerda, valor à direita, 50 px de altura mínima, e o
  * erro do campo embaixo, na cor `danger`, com o texto — a cor sozinha não diz o que corrigir.
  *
@@ -70,7 +105,7 @@ export function FormRow(props: { readonly label: string; readonly error?: string
                 <AppText className="text-muted">{label}</AppText>
                 <View className="min-w-0 flex-1 items-end">{children}</View>
             </View>
-            {error !== undefined && <AppText className="px-3.5 pb-2 text-12 text-danger">{error}</AppText>}
+            {error !== undefined && <ErrorText className="px-3.5 pb-2">{error}</ErrorText>}
         </View>
     );
 }
@@ -100,7 +135,9 @@ export function RowInput({ label, error, ...inputProps }: TextInputProps & { rea
 
 /**
  * Controle segmentado para duas ou três escolhas que cabem na linha. Cada
- * segmento é um botão de opção com o estado "selecionado", porque o destaque é só visual.
+ * segmento é um botão de opção com o estado "selecionado", porque o destaque é só visual. A
+ * opção com `tone` ganha as cores de entrada ou saída quando escolhida, e o ícone dela fica sempre
+ * à vista, para o tipo se ler pela seta e não só pela cor (cores-e-destaques §7.4).
  *
  * @param props.label Nome do grupo, para o leitor de tela.
  * @param props.options Escolhas, na ordem em que aparecem.
@@ -108,12 +145,13 @@ export function RowInput({ label, error, ...inputProps }: TextInputProps & { rea
  * @param props.onChange Ao escolher.
  * @return O controle.
  */
-export function Segmented<T extends string>(props: { readonly label: string; readonly options: readonly SelectOption<T>[]; readonly value: T; readonly onChange: (value: T) => void }): ReactNode {
+export function Segmented<T extends string>(props: { readonly label: string; readonly options: readonly SegmentOption<T>[]; readonly value: T; readonly onChange: (value: T) => void }): ReactNode {
     const { label, options, value, onChange } = props;
     return (
         <View accessibilityRole="radiogroup" accessibilityLabel={label} className="flex-row rounded-10 bg-line2 p-0.75">
             {options.map((option) => {
                 const selected = option.value === value;
+                const look = SEGMENT_TONES[option.tone ?? 'neutral'];
                 return (
                     <Pressable
                         key={option.value}
@@ -123,9 +161,10 @@ export function Segmented<T extends string>(props: { readonly label: string; rea
                         onPress={() => {
                             onChange(option.value);
                         }}
-                        className={`min-h-11 flex-1 items-center justify-center rounded-8 px-3 ${selected ? 'bg-surface' : ''}`}
+                        className={`min-h-11 flex-1 flex-row items-center justify-center gap-1 rounded-8 px-3 ${selected ? look.box : ''}`}
                     >
-                        <AppText className={`text-13 ${selected ? 'font-semibold text-ink' : 'text-ink2'}`}>{option.label}</AppText>
+                        {option.icon !== undefined && <Icon name={option.icon} size={14} tone={selected ? look.icon : 'ink2'} />}
+                        <AppText className={`text-13 ${selected ? look.text : 'text-ink2'}`}>{option.label}</AppText>
                     </Pressable>
                 );
             })}

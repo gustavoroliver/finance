@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { AppText } from './AppText.tsx';
 import { Button } from './Button.tsx';
+import { Icon, type IconName } from './Icon.tsx';
 
 /**
  * Carregando. Quase nunca aparece — o núcleo responde em milissegundos —, mas a primeira
@@ -45,11 +46,16 @@ export function ErrorState({ error, onRetry }: { readonly error: CoreCallError; 
  *
  * @param props.title O que não há.
  * @param props.body Como criar o primeiro, quando a tela tem como.
+ * @param props.icon Ícone do que está vazio; a caixa vazia genérica quando omitido, para todo
+ * aviso ter a mesma forma do desktop.
  * @return O aviso.
  */
-export function EmptyState({ title, body }: { readonly title: string; readonly body?: string }): ReactNode {
+export function EmptyState({ title, body, icon = 'inbox' }: { readonly title: string; readonly body?: string; readonly icon?: IconName }): ReactNode {
     return (
         <View className="items-center gap-1 rounded-12 border border-line bg-surface px-4 py-6">
+            <View className="mb-1">
+                <Icon name={icon} size={24} tone="muted" />
+            </View>
             <AppText className="font-medium">{title}</AppText>
             {body !== undefined && <AppText className="text-center text-13 text-muted">{body}</AppText>}
         </View>

@@ -95,7 +95,7 @@ export function ReportProblem({ failure, onBack }: { readonly failure: AppFailur
                     onChange={(event) => {
                         setDescription(event.target.value);
                     }}
-                    className="w-full rounded-8 border border-line bg-transparent px-3 py-2 text-14 outline-none placeholder:text-muted focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-accent/50"
+                    className="w-full rounded-8 border border-line-strong bg-transparent px-3 py-2 text-14 outline-none placeholder:text-muted focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-focus"
                     placeholder="Ex.: salvei uma despesa no cartão e a tela ficou em branco."
                 />
             </div>

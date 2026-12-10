@@ -3,6 +3,7 @@ import { describeError, inviteCountdown, syncMemberViews, useCoreMutation, useSy
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { CopyIcon } from 'lucide-react';
 import { Skeleton } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -257,6 +258,7 @@ function InviteCode({ invite, onCancel, onRenew }: { readonly invite: SyncInvite
                             );
                         }}
                     >
+                        <CopyIcon aria-hidden="true" />
                         Copiar convite
                     </Button>
                     <Button variant="ghost" className="text-13" onClick={onCancel}>Cancelar</Button>
