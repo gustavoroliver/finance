@@ -73,7 +73,7 @@ test('o menu leva a todas as telas e o mês de referência acompanha a navegaç�
         await openMenuItem(page, 'Categorias');
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Categorias');
         await expect(month).toHaveCount(0);
-        await expect(page.getByRole('button', { name: '+ Lançamento' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Lançamento', exact: true })).toBeVisible();
 
         // Relatórios abrem a página com a lista; sem relatório na URL, abre o primeiro fixo, a projeção de saldo.
         await openMenuItem(page, 'Relatórios');
@@ -133,7 +133,7 @@ test('N e "+ Lançamento" abrem o diálogo de lançamento em qualquer tela', asy
         await panel.press('Escape');
         await expect(panel).toHaveCount(0);
 
-        await page.getByRole('button', { name: '+ Lançamento' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Lançamento', exact: true }).dispatchEvent('click');
         await expect(panel).toBeVisible();
     } finally {
         await app.close();

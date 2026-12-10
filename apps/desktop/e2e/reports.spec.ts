@@ -72,7 +72,7 @@ function monthsAfter(period: string, months: number): string {
  * @param page Janela do app, na página de Relatórios.
  */
 async function newReport(page: Page): Promise<void> {
-    await page.getByRole('region', { name: 'Lista de relatórios' }).getByRole('link', { name: '+ Novo', exact: true }).dispatchEvent('click');
+    await page.getByRole('region', { name: 'Lista de relatórios' }).getByRole('link', { name: 'Novo', exact: true }).dispatchEvent('click');
 }
 
 /**

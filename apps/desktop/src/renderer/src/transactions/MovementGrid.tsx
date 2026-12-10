@@ -2,6 +2,7 @@ import { compareMovementRows, partialPaymentWording, type MovementColumn, type M
 import { createColumnHelper, createSortedRowModel, rowSortingFeature, tableFeatures, useTable, type SortFn, type SortingState } from '@tanstack/react-table';
 import { Link } from '@tanstack/react-router';
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -301,6 +302,7 @@ function RowContextMenu({ row, actions }: { readonly row: MovementRow; readonly 
                     actions.open(target);
                 }}
             >
+                <PencilIcon aria-hidden="true" />
                 Editar
                 <ContextMenuShortcut>Enter</ContextMenuShortcut>
             </ContextMenuItem>
@@ -328,6 +330,7 @@ function RowContextMenu({ row, actions }: { readonly row: MovementRow; readonly 
                     actions.remove(target);
                 }}
             >
+                <Trash2Icon aria-hidden="true" />
                 Excluir…
                 <ContextMenuShortcut>Del</ContextMenuShortcut>
             </ContextMenuItem>
@@ -518,6 +521,7 @@ function RowMenu({ row, actions }: { readonly row: MovementRow; readonly actions
                                 actions.open(target);
                             }}
                         >
+                            <PencilIcon aria-hidden="true" />
                             Editar
                             <DropdownMenuShortcut>Enter</DropdownMenuShortcut>
                         </DropdownMenuItem>
@@ -545,6 +549,7 @@ function RowMenu({ row, actions }: { readonly row: MovementRow; readonly actions
                                 actions.remove(target);
                             }}
                         >
+                            <Trash2Icon aria-hidden="true" />
                             Excluir…
                             <DropdownMenuShortcut>Del</DropdownMenuShortcut>
                         </DropdownMenuItem>

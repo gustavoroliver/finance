@@ -289,7 +289,7 @@ export function createCore(ports: CorePorts): Core {
         'creditCards.delete': (raw) => creditCardController.delete(raw),
         'categories.tree': (raw) => categoryController.tree(raw),
         'categories.create': (raw) => categoryController.createCategory(raw),
-        'categories.update': (raw) => categoryController.renameCategory(raw),
+        'categories.update': (raw) => categoryController.updateCategory(raw),
         'categories.delete': (raw) => categoryController.deleteCategory(raw),
         'subCategories.create': (raw) => categoryController.createSubCategory(raw),
         'subCategories.update': (raw) => categoryController.renameSubCategory(raw),

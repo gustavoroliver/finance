@@ -282,7 +282,7 @@ test('fatura: reabrir, "ver fatura" de outro mês, próximas faturas, troca do m
         await expect(page.getByRole('button', { name: 'Pagar fatura' })).toBeDisabled();
 
         // Cartão novo abre a fatura dele; desativar pelo "⋯" marca na lista.
-        await page.getByRole('button', { name: '+ Novo cartão' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Novo cartão', exact: true }).dispatchEvent('click');
         const dialog = page.getByRole('dialog', { name: 'Novo cartão' });
         await dialog.getByLabel('Nome', { exact: true }).fill('Inter');
         await dialog.getByLabel(/^Limite/).fill('1.500,00');

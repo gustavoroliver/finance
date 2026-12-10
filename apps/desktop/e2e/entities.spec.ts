@@ -92,7 +92,7 @@ test('contas e cartões nas próprias telas: criar com erro no campo, desativar 
         await completeFirstUse(page, { profileName: 'Gustavo', accountName: 'Nubank' });
         await openScreen(page, 'Contas');
 
-        await page.getByRole('button', { name: '+ Nova conta' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Nova conta', exact: true }).dispatchEvent('click');
         await page.getByRole('button', { name: 'Criar conta' }).dispatchEvent('click');
         await expect(page.getByLabel('Nome', { exact: true })).toHaveAccessibleDescription('Informe o nome da conta.');
         await page.getByLabel('Nome', { exact: true }).fill('Tesouro');
@@ -107,7 +107,7 @@ test('contas e cartões nas próprias telas: criar com erro no campo, desativar 
         await expect(accounts.getByRole('link', { name: /^Tesouro/ })).toContainText('Desativada');
 
         await openScreen(page, 'Cartões');
-        await page.getByRole('button', { name: '+ Novo cartão' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Novo cartão', exact: true }).dispatchEvent('click');
         await page.getByLabel('Conta pagadora').press('Enter');
         await expect(page.getByRole('option', { name: 'Nubank' })).toBeVisible();
         await expect(page.getByRole('option', { name: /Tesouro/ })).toHaveCount(0);
@@ -281,7 +281,7 @@ test('perfis: "Gerenciar perfis" abre o cadastro de perfis, criar empresarial co
         // Regra de negócio (Perfis): Sócios só aparece no menu do perfil empresarial.
         await expect(menu.getByRole('link', { name: 'Sócios', exact: true })).toHaveCount(0);
 
-        await page.getByRole('button', { name: '+ Novo perfil' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Novo perfil', exact: true }).dispatchEvent('click');
         await page.getByLabel('Nome do perfil').fill('Estúdio GO');
         await page.getByRole('radio', { name: 'Empresarial' }).dispatchEvent('click');
         await expect(page.getByRole('dialog')).toContainText('cadastrados em Sócios');
@@ -382,7 +382,7 @@ test('anotações: criar, buscar, salvar sincroniza o editor, sair com alteraç�
         await openScreen(page, 'Anotações');
         const list = page.getByRole('region', { name: 'Lista de anotações' });
 
-        await page.getByRole('button', { name: '+ Nova anotação' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Nova anotação', exact: true }).dispatchEvent('click');
         const editor = page.getByLabel('Anotação', { exact: true });
         await page.getByRole('button', { name: 'Salvar' }).dispatchEvent('click');
         await expect(editor).toHaveAccessibleDescription('Escreva a anotação antes de salvar.');
@@ -391,7 +391,7 @@ test('anotações: criar, buscar, salvar sincroniza o editor, sair com alteraç�
         await expect(list.getByRole('button', { name: /^IPTU 2027/ })).toHaveAttribute('aria-current', 'true');
         await expect(list).toContainText('Cota única com desconto vence em fevereiro.');
 
-        await page.getByRole('button', { name: '+ Nova anotação' }).dispatchEvent('click');
+        await page.getByRole('button', { name: 'Nova anotação', exact: true }).dispatchEvent('click');
         await editor.fill('Reembolsos pendentes\nConferir a tag reembolsável.');
         await page.getByRole('button', { name: 'Salvar' }).dispatchEvent('click');
         await expect(list.getByRole('button', { name: /^Reembolsos pendentes/ })).toHaveAttribute('aria-current', 'true');

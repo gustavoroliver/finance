@@ -63,7 +63,7 @@ describe('migration 0010: pagamento parcial e fim do tipo investimento (transaco
     it('converte investimentos em transferências, sem tocar nos outros tipos, e cria o vínculo vazio', () => {
         const database = databaseBeforePartialPayments();
 
-        expect(openDatabase(database, { backups: null, clock }).applied).toEqual([10]);
+        expect(openDatabase(database, { backups: null, clock, migrations: embeddedMigrations.filter((migration) => migration.version <= 10) }).applied).toEqual([10]);
 
         expect(database.all('SELECT id, type, partial_of_id FROM transactions ORDER BY id')).toEqual([
             { id: INVESTMENT, type: 3, partial_of_id: null },

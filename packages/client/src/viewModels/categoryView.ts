@@ -1,10 +1,46 @@
-import type { CategoryBranchResponse, SubCategoryResponse } from '@finance/core';
+import { CATEGORY_ICONS, type CategoryBranchResponse, type CategoryIcon, type SubCategoryResponse } from '@finance/core';
 import { matchesAllTerms } from '../format/searchText.ts';
 
 /*
  * Categorias como as telas as mostram (categorias-e-tags §2 e §5): a busca, as contagens e a exclusão que move os lançamentos, iguais no desktop e no
  * celular.
  */
+
+/**
+ * Nome de cada ícone de categoria, o que o leitor de tela anuncia no seletor e o `title` do
+ * botão. `Record` sobre a união: um ícone novo no núcleo sem nome quebra a compilação.
+ */
+const CATEGORY_ICON_LABELS: Readonly<Record<CategoryIcon, string>> = {
+    home: 'Casa',
+    food: 'Refeição',
+    groceries: 'Mercado',
+    transport: 'Carro',
+    fuel: 'Combustível',
+    subscriptions: 'Assinatura',
+    shopping: 'Compras',
+    health: 'Saúde',
+    income: 'Dinheiro',
+    investments: 'Investimento',
+    education: 'Educação',
+    leisure: 'Lazer',
+    travel: 'Viagem',
+    pets: 'Animais',
+    gifts: 'Presente',
+    bills: 'Conta a pagar',
+    phone: 'Celular e internet',
+    taxes: 'Impostos',
+    children: 'Filhos',
+    sports: 'Esporte',
+    personalCare: 'Cuidados pessoais',
+    work: 'Trabalho',
+    other: 'Outros',
+};
+
+/**
+ * Opções do seletor de ícone (categorias-e-tags §2.5), na ordem do núcleo, iguais no desktop e
+ * no celular; cada app só troca a chave pelo desenho dele.
+ */
+export const CATEGORY_ICON_OPTIONS: readonly { readonly value: CategoryIcon; readonly label: string }[] = CATEGORY_ICONS.map((value) => ({ value, label: CATEGORY_ICON_LABELS[value] }));
 
 /**
  * Categorias da lista lateral que casam com a busca. A categoria entra quando o nome dela ou o

@@ -130,7 +130,7 @@ export function CardsScreen(): ReactNode {
             <QueryView query={creditCards} loadingLabel="Abrindo os cartões…">
                 {(data) => {
                     if (data.creditCards.length === 0) {
-                        return <EmptyState title="Nenhum cartão" body="Toque em + para cadastrar um cartão e ver a fatura do mês." />;
+                        return <EmptyState icon="cards" title="Nenhum cartão" body="Toque em + para cadastrar um cartão e ver a fatura do mês." />;
                     }
                     const active = data.creditCards.filter((creditCard) => !creditCard.disabled);
                     const disabled = data.creditCards.filter((creditCard) => creditCard.disabled);
@@ -151,7 +151,7 @@ export function CardsScreen(): ReactNode {
                                     <AppText className="text-13 text-muted">Cartão</AppText>
                                     <AppText className="text-13 text-muted">fatura do mês</AppText>
                                 </View>
-                                {active.length === 0 ? <EmptyState title="Nenhum cartão ativo" body="Os cartões desativados estão abaixo." /> : renderGroup(active)}
+                                {active.length === 0 ? <EmptyState icon="cards" title="Nenhum cartão ativo" body="Os cartões desativados estão abaixo." /> : renderGroup(active)}
                             </View>
                             {disabled.length > 0 && (
                                 <View className="gap-1.5">

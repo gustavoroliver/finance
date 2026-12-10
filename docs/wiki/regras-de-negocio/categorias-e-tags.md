@@ -87,7 +87,17 @@ Testes: [`categories.test.ts`](../../../packages/core/test/services/categories.t
 
 ### 2.4 Rotas
 
-`categories.tree`, `categories.create`, `categories.update` (renomear), `categories.delete`, `subCategories.create`, `subCategories.update` (renomear) e `subCategories.delete`, todas em [`CategoryController.ts`](../../../packages/core/src/controllers/CategoryController.ts).
+`categories.tree`, `categories.create`, `categories.update` (renomear e, com `icon`, trocar o ícone), `categories.delete`, `subCategories.create`, `subCategories.update` (renomear) e `subCategories.delete`, todas em [`CategoryController.ts`](../../../packages/core/src/controllers/CategoryController.ts).
+
+### 2.5 Ícone da categoria
+
+Regra 20a. Toda categoria tem um **ícone**, escolhido de um conjunto fechado de chaves (`CATEGORY_ICONS`: casa, refeição, mercado, carro, combustível, assinatura, compras, saúde, dinheiro, investimento, educação, lazer, viagem, animais, presente, conta a pagar, celular e internet, impostos, filhos, esporte, cuidados pessoais, trabalho e outros). Conjunto fechado, e não desenho livre, para que o desktop e o celular tenham cada um o seu desenho para a mesma chave e a categoria apareça igual nos dois. A subcategoria não tem ícone.
+
+Regra 20b. A categoria criada pela tela nasce com `other`; as **sugeridas** do primeiro uso (§2.2) já vêm com o ícone delas (Moradia → casa, Alimentação → refeição, Transporte → carro, Assinaturas → assinatura, Compras → compras, Saúde → saúde, Renda → dinheiro, Investimentos → investimento). A migration `0011` deu o mesmo ícone às categorias antigas com esses nomes e `other` às demais.
+
+Regra 20c. `categories.update` troca o ícone quando recebe `icon`; sem ele, mantém o atual, para que renomear não apague o ícone. Chave fora do conjunto é recusada com `VALIDATION_FAILED`. Uma chave gravada que a versão do app não conhece é **lida como `other`**, sem erro: aparelhos sincronizam com a mesma versão de schema, mas não necessariamente com a mesma versão do app, e um ícone que só a mais nova conhece não pode impedir a outra de abrir as categorias.
+
+Onde mora: [`CategoryIcon.ts`](../../../packages/core/src/domain/category/CategoryIcon.ts); os nomes em PT-BR (`CATEGORY_ICON_OPTIONS`) em [`categoryView.ts`](../../../packages/client/src/viewModels/categoryView.ts); os desenhos em [`categoryIcons.tsx`](../../../apps/desktop/src/renderer/src/categories/categoryIcons.tsx) (lucide) e em [`Icon.tsx`](../../../apps/mobile/src/ui/Icon.tsx) (`CategoryGlyph`, com os mesmos desenhos do lucide). Testes: [`categories.test.ts`](../../../packages/core/test/services/categories.test.ts) ("ícone da categoria"), [`categoryIconsMigration.test.ts`](../../../packages/core/test/infrastructure/categoryIconsMigration.test.ts). Ver [ADR 96](../decisoes.md#adr-96).
 
 ## 3. Tags
 
@@ -132,7 +142,7 @@ Onde mora: `naturalKeys` em [`SyncCatalog.ts`](../../../packages/core/src/domain
 
 Cada cadastro tem item próprio no menu lateral (não há tela "Cadastros" agrupando os tipos):
 
-- **Categorias** (`/categories`, [`CategoriesScreen.tsx`](../../../apps/desktop/src/renderer/src/categories/CategoriesScreen.tsx)): lista lateral com "+ Nova", busca por categoria **ou** subcategoria (sem diferenciar maiúsculas nem acentos), resumo "N categorias · M subcategorias" da lista mostrada e, em cada item, quantas subcategorias e lançamentos tem. A categoria aberta é o *search param* `category` ([`categoriesSearch.ts`](../../../apps/desktop/src/renderer/src/categories/categoriesSearch.ts)); sem ele, ou com uma que não existe mais, abre a primeira; a da URL continua aberta mesmo quando a busca a esconde. O detalhe tem renomear e excluir, a tabela de subcategorias com renomear e excluir por linha, a criação na última linha e o atalho para o relatório por categoria.
+- **Categorias** (`/categories`, [`CategoriesScreen.tsx`](../../../apps/desktop/src/renderer/src/categories/CategoriesScreen.tsx)): lista lateral com "+ Nova", o ícone de cada categoria antes do nome, busca por categoria **ou** subcategoria (sem diferenciar maiúsculas nem acentos), resumo "N categorias · M subcategorias" da lista mostrada e, em cada item, quantas subcategorias e lançamentos tem. A categoria aberta é o *search param* `category` ([`categoriesSearch.ts`](../../../apps/desktop/src/renderer/src/categories/categoriesSearch.ts)); sem ele, ou com uma que não existe mais, abre a primeira; a da URL continua aberta mesmo quando a busca a esconde. O detalhe tem o ícone, que abre a grade de ícones e grava a escolha na hora (§2.5), renomear e excluir, a tabela de subcategorias com renomear e excluir por linha, a criação na última linha e o atalho para o relatório por categoria.
 - **Tags** (`/tags`, [`TagsScreen.tsx`](../../../apps/desktop/src/renderer/src/tags/TagsScreen.tsx)): lista com lançamentos, total e último uso; criar no cabeçalho; painel para renomear e excluir, com os atalhos para Transações e para o relatório por tag.
 
 Testes: [`apps/desktop/test/entities.test.ts`](../../../apps/desktop/test/entities.test.ts), [`e2e/entities.spec.ts`](../../../apps/desktop/e2e/entities.spec.ts).
@@ -141,7 +151,7 @@ Testes: [`apps/desktop/test/entities.test.ts`](../../../apps/desktop/test/entiti
 
 O índice de Cadastros (`/more/registries`) lista os tipos com as contagens; Contas e Cartões levam às abas deles.
 
-- **Categorias** (`/more/categories` → `/more/category/[id]`): a mesma busca, resumo e contagens do desktop; no detalhe, as subcategorias com a contagem, "Adicionar subcategoria" no fim (sem folha, para cadastrar várias seguidas), renomear e excluir a categoria no "⋯" e a subcategoria ao tocar na linha; a exclusão com lançamentos pede o destino (`moveTargets`).
+- **Categorias** (`/more/categories` → `/more/category/[id]`): a mesma busca, resumo, contagens e ícone do desktop; no detalhe, o ícone no cabeçalho (e "Trocar ícone" no "⋯") abre a folha com a grade de ícones, gravada ao tocar; as subcategorias com a contagem, "Adicionar subcategoria" no fim (sem folha, para cadastrar várias seguidas), renomear e excluir a categoria no "⋯" e a subcategoria ao tocar na linha; a exclusão com lançamentos pede o destino (`moveTargets`).
 - **Tags** (`/more/tags`): "Nova tag" no topo, sem folha; a lista com quantos lançamentos usam cada uma; "Editar tag" numa folha com o nome, os números do painel do desktop, salvar e excluir com o aviso.
 
 As funções puras de busca, contagens, destinos e frases ([`categoryView.ts`](../../../packages/client/src/viewModels/categoryView.ts)) e o `nameForm` moram no `client`, compartilhadas. Testes: [`apps/mobile/test/registries.test.tsx`](../../../apps/mobile/test/registries.test.tsx), [`apps/mobile/test/tagsAndNotes.test.tsx`](../../../apps/mobile/test/tagsAndNotes.test.tsx).

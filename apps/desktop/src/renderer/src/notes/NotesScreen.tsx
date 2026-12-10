@@ -3,6 +3,8 @@ import type { NoteResponse } from '@finance/core';
 import { useBlocker, useSearch } from '@tanstack/react-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { ErrorText } from '@/components/form';
 import { SectionHeader } from '@/components/entityUi';
 import { QueryState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -204,7 +206,8 @@ export function NotesScreen(): ReactNode {
                             void openTarget({ mode: 'new' });
                         }}
                     >
-                        + Nova anotação
+                        <PlusIcon aria-hidden="true" />
+                        Nova anotação
                     </Button>
                 }
             />
@@ -389,9 +392,7 @@ function NoteEditor({
                             Texto livre. A primeira linha aparece como título na lista.
                         </p>
                     ) : (
-                        <p id="note-text-error" className="text-12 text-danger">
-                            {error}
-                        </p>
+                        <ErrorText id="note-text-error">{error}</ErrorText>
                     )}
                 </div>
                 <div className="flex items-center justify-between gap-2.5">
@@ -406,6 +407,7 @@ function NoteEditor({
                                 setConfirmDelete(true);
                             }}
                         >
+                            <Trash2Icon aria-hidden="true" />
                             Excluir anotação
                         </Button>
                     )}
@@ -525,6 +527,7 @@ function NoteDeletionDialog({ note, onClose, onDeleted }: { readonly note: NoteR
                             );
                         }}
                     >
+                        <Trash2Icon aria-hidden="true" />
                         Excluir anotação
                     </Button>
                 </DialogFooter>

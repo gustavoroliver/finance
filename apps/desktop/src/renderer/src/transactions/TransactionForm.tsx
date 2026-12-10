@@ -64,6 +64,7 @@ import {
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
 import { toast } from 'sonner';
+import { ArrowDownIcon, ArrowLeftRightIcon, ArrowUpIcon, Trash2Icon, type LucideIcon } from 'lucide-react';
 import { Skeleton } from '@/components/states';
 import { Field, fieldAria, toFieldErrors } from '@/components/form';
 import { Button } from '@/components/ui/button';
@@ -735,6 +736,7 @@ function LoadedTransactionForm({ transaction, initialSource, onClose, onSaved, o
             <DialogFooter>
                 {onDelete !== undefined && (
                     <Button type="button" variant="outline" className="font-normal text-danger sm:mr-auto" onClick={onDelete}>
+                        <Trash2Icon aria-hidden="true" />
                         Excluir
                     </Button>
                 )}
@@ -888,6 +890,17 @@ const SHORT_TYPE_LABELS: Readonly<Record<TransactionResponse['type'], string>> =
 };
 
 /**
+ * Seta e cores de cada tipo quando escolhido. Regra de negócio (Destaques, cores-e-destaques §7.4
+ * e §4.4): entrada e saída se distinguem também pela seta, não só pela cor; a transferência não é
+ * entrada nem saída e fica neutra, com o `⇄`.
+ */
+const TYPE_LOOKS: Readonly<Record<TransactionResponse['type'], { readonly icon: LucideIcon; readonly selected: string }>> = {
+    expense: { icon: ArrowDownIcon, selected: 'bg-out-bg text-out-ink ring-2 ring-out' },
+    income: { icon: ArrowUpIcon, selected: 'bg-in-bg text-in-ink ring-2 ring-in' },
+    transference: { icon: ArrowLeftRightIcon, selected: 'bg-surface text-ink ring-1 ring-line-strong' },
+};
+
+/**
  * Tipo do lançamento como botões de opção, como o seletor do celular: os
  * três tipos à vista, sem abrir lista. Na edição o seletor continua visível, para mostrar o
  * tipo, mas os outros tipos ficam desabilitados.
@@ -908,22 +921,26 @@ function TypeSelector({ value, onChange, locked }: { readonly value: Transaction
             title={locked ? 'O tipo não muda depois que o lançamento é criado.' : undefined}
             className="grid grid-cols-3 gap-0.5 rounded-8 bg-surface2 p-0.5 ring-1 ring-line"
         >
-            {TRANSACTION_TYPE_ORDER.map((type) => (
-                <button
-                    key={type}
-                    type="button"
-                    role="radio"
-                    aria-checked={type === value}
-                    aria-label={formatTransactionType(type)}
-                    disabled={locked && type !== value}
-                    className={cn('rounded-6 px-1 py-1.5 text-12 text-ink2 disabled:cursor-not-allowed disabled:opacity-50', type === value && 'bg-surface font-semibold text-ink ring-1 ring-line')}
-                    onClick={() => {
-                        onChange(type);
-                    }}
-                >
-                    {SHORT_TYPE_LABELS[type]}
-                </button>
-            ))}
+            {TRANSACTION_TYPE_ORDER.map((type) => {
+                const { icon: TypeIcon, selected } = TYPE_LOOKS[type];
+                return (
+                    <button
+                        key={type}
+                        type="button"
+                        role="radio"
+                        aria-checked={type === value}
+                        aria-label={formatTransactionType(type)}
+                        disabled={locked && type !== value}
+                        className={cn('flex items-center justify-center gap-1 rounded-6 px-1 py-1.5 text-12 text-ink2 disabled:cursor-not-allowed disabled:opacity-50', type === value && cn('font-semibold', selected))}
+                        onClick={() => {
+                            onChange(type);
+                        }}
+                    >
+                        <TypeIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                        {SHORT_TYPE_LABELS[type]}
+                    </button>
+                );
+            })}
         </div>
     );
 }

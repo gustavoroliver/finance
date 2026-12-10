@@ -1,4 +1,5 @@
 import {
+    CATEGORY_ICON_OPTIONS,
     categoryTransactionCount,
     describeCategoryDeletion,
     filterCategories,
@@ -11,21 +12,23 @@ import {
     useCoreMutation,
     type CategoryDeletionTarget,
 } from '@finance/client';
-import type { CategoryBranchResponse, SubCategoryUsageResponse } from '@finance/core';
+import type { CategoryBranchResponse, CategoryIcon, SubCategoryUsageResponse } from '@finance/core';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { PencilIcon, SearchIcon, Trash2Icon } from 'lucide-react';
+import { PencilIcon, PlusIcon, SearchIcon, ShapesIcon, Trash2Icon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Combobox } from '@/components/Combobox';
 import { FormDialog } from '@/components/entityUi';
-import { Field, fieldAria } from '@/components/form';
+import { ErrorText, Field, fieldAria } from '@/components/form';
 import { DetailPane, ListPane, PaneLayout } from '@/components/PaneLayout';
 import { EmptyState, QueryState, Skeleton } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/cn';
 import { useActiveProfile } from '@/shell/activeProfile';
 import { openCategory, parseCategoriesSearch } from './categoriesSearch.ts';
+import { CATEGORY_ICON_GRAPHICS, CategoryIconBadge } from './categoryIcons.tsx';
 
 /** Rótulo do campo do nome da subcategoria, com artigo, para a frase do campo vazio. */
 const SUB_CATEGORY_NAME_LABEL = 'o nome da subcategoria';
@@ -85,7 +88,7 @@ export function CategoriesScreen(): ReactNode {
                             <DetailPane label="Categoria">
                                 {open === null ? (
                                     branches.length === 0 ? (
-                                        <EmptyState title="Nenhuma categoria" description="Crie uma categoria e as subcategorias que classificam os lançamentos." />
+                                        <EmptyState icon={ShapesIcon} title="Nenhuma categoria" description="Crie uma categoria e as subcategorias que classificam os lançamentos." />
                                     ) : (
                                         <EmptyState title="Nenhuma categoria encontrada" description="Mude o texto da busca para ver as outras categorias." />
                                     )
@@ -163,7 +166,8 @@ function CategoryList({
                     <div className="flex items-center justify-between">
                         <h1 className="text-20 font-semibold">Categorias</h1>
                         <Button variant="outline" size="sm" className="text-13 font-normal" aria-label="Nova categoria" onClick={onCreate}>
-                            + Nova
+                            <PlusIcon aria-hidden="true" />
+                            Nova
                         </Button>
                     </div>
                     <div className="relative">
@@ -196,8 +200,8 @@ function CategoryList({
 }
 
 /**
- * Item da lista: o nome à esquerda; quantas subcategorias e quantos lançamentos à direita, que
- * dizem o peso da categoria sem abri-la.
+ * Item da lista: o ícone e o nome à esquerda, para achar a categoria de relance; quantas
+ * subcategorias e quantos lançamentos à direita, que dizem o peso da categoria sem abri-la.
  *
  * @param props.category Categoria com as subcategorias.
  * @param props.current Se é a categoria aberta.
@@ -214,7 +218,10 @@ function CategoryLink({ category, current }: { readonly category: CategoryBranch
                 current && 'bg-soft shadow-[inset_3px_0_0_var(--color-accent)] hover:bg-soft',
             )}
         >
-            <span className={cn('min-w-0 truncate text-14', current && 'font-semibold')}>{category.name}</span>
+            <span className="flex min-w-0 items-center gap-2.5">
+                <CategoryIconBadge icon={category.icon} />
+                <span className={cn('min-w-0 truncate text-14', current && 'font-semibold')}>{category.name}</span>
+            </span>
             <span className="flex shrink-0 flex-col items-end text-12 text-muted tabular-nums">
                 <span>{category.subCategories.length} sub</span>
                 <span>{categoryTransactionCount(category)} lanç.</span>
@@ -235,9 +242,12 @@ function CategoryDetail({ category, onOpen }: { readonly category: CategoryBranc
     return (
         <>
             <header className="flex items-start justify-between gap-4">
-                <div className="flex flex-col gap-1">
-                    <span className="text-13 text-muted">Categoria</span>
-                    <h2 className="text-22 font-semibold">{category.name}</h2>
+                <div className="flex items-center gap-3">
+                    <CategoryIconPicker category={category} />
+                    <div className="flex flex-col gap-1">
+                        <span className="text-13 text-muted">Categoria</span>
+                        <h2 className="text-22 font-semibold">{category.name}</h2>
+                    </div>
                 </div>
                 <div className="flex gap-2">
                     <Button
@@ -247,6 +257,7 @@ function CategoryDetail({ category, onOpen }: { readonly category: CategoryBranc
                             onOpen({ mode: 'renameCategory', category });
                         }}
                     >
+                        <PencilIcon aria-hidden="true" />
                         Renomear
                     </Button>
                     <Button
@@ -256,6 +267,7 @@ function CategoryDetail({ category, onOpen }: { readonly category: CategoryBranc
                             onOpen({ mode: 'delete', target: { kind: 'category', category } });
                         }}
                     >
+                        <Trash2Icon aria-hidden="true" />
                         Excluir categoria
                     </Button>
                 </div>
@@ -277,6 +289,67 @@ function CategoryDetail({ category, onOpen }: { readonly category: CategoryBranc
                 Nomes são únicos no perfil, sem diferenciar maiúsculas. Excluir uma subcategoria com lançamentos pede para escolher outra subcategoria para recebê-los.
             </p>
         </>
+    );
+}
+
+/**
+ * Ícone da categoria aberta, que abre a grade de ícones ao clicar. Fica no próprio ícone, e não
+ * no diálogo de renomear, porque trocar o ícone é um clique e não pede confirmação: a escolha é
+ * gravada na hora, e o nome atual vai junto porque `categories.update` sempre recebe o nome.
+ * Regra de negócio (Categorias, categorias-e-tags §2.5): o ícone vem do conjunto fechado do núcleo.
+ *
+ * @param props.category Categoria aberta.
+ * @return O botão com a grade.
+ */
+function CategoryIconPicker({ category }: { readonly category: CategoryBranchResponse }): ReactNode {
+    const update = useCoreMutation('categories.update');
+    const [open, setOpen] = useState(false);
+    const choose = (icon: CategoryIcon): void => {
+        setOpen(false);
+        if (icon === category.icon) {
+            return;
+        }
+        update.mutate(
+            { id: category.id, name: category.name, icon },
+            {
+                onError: (error) => {
+                    toast.error(error.message);
+                },
+            },
+        );
+    };
+    return (
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+                <button type="button" aria-label={`Trocar o ícone de ${category.name}`} title="Trocar o ícone" className="rounded-8 hover:ring-1 hover:ring-line-strong">
+                    <CategoryIconBadge icon={category.icon} className="size-11 rounded-8 [&_svg]:size-5.5" />
+                </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-auto p-2">
+                <div role="radiogroup" aria-label="Ícone da categoria" className="grid grid-cols-6 gap-1">
+                    {CATEGORY_ICON_OPTIONS.map((option) => {
+                        const Graphic = CATEGORY_ICON_GRAPHICS[option.value];
+                        const checked = option.value === category.icon;
+                        return (
+                            <button
+                                key={option.value}
+                                type="button"
+                                role="radio"
+                                aria-checked={checked}
+                                aria-label={option.label}
+                                title={option.label}
+                                className={cn('flex size-9 items-center justify-center rounded-6 text-ink2 hover:bg-surface2 [&_svg]:size-4.5', checked && 'bg-soft text-soft-ink ring-1 ring-accent hover:bg-soft')}
+                                onClick={() => {
+                                    choose(option.value);
+                                }}
+                            >
+                                <Graphic aria-hidden="true" />
+                            </button>
+                        );
+                    })}
+                </div>
+            </PopoverContent>
+        </Popover>
     );
 }
 
@@ -418,9 +491,7 @@ function NewSubCategoryForm({ category }: { readonly category: CategoryBranchRes
                     {...fieldAria('new-sub-category', fieldError)}
                 />
                 {error !== null && (
-                    <p id="new-sub-category-error" className="text-12 text-danger">
-                        {error}
-                    </p>
+                    <ErrorText id="new-sub-category-error">{error}</ErrorText>
                 )}
             </div>
             <Button type="submit" variant="outline" disabled={create.isPending} className="font-normal">

@@ -1,4 +1,5 @@
 import type { Category } from '../../domain/category/Category.ts';
+import type { CategoryIcon } from '../../domain/category/CategoryIcon.ts';
 import type { SubCategory } from '../../domain/category/SubCategory.ts';
 import type { CategoryTree } from '../../services/category/CategoryTree.ts';
 
@@ -7,6 +8,7 @@ export interface CategoryResponse {
     readonly id: string;
     readonly profileId: string;
     readonly name: string;
+    readonly icon: CategoryIcon;
 }
 
 /** Subcategoria serializável. */
@@ -31,7 +33,7 @@ export interface CategoryBranchResponse extends CategoryResponse {
  * @return A categoria serializável.
  */
 export function toCategoryResponse(category: Category): CategoryResponse {
-    return { id: category.id, profileId: category.profileId, name: category.name };
+    return { id: category.id, profileId: category.profileId, name: category.name, icon: category.icon };
 }
 
 /**

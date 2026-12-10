@@ -1,3 +1,4 @@
+import { CircleAlertIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { FieldError, FieldErrors, FieldValues, Path } from 'react-hook-form';
 import { cn } from '@/lib/cn';
@@ -42,9 +43,7 @@ export function Field({
             </label>
             {children}
             {error?.message !== undefined ? (
-                <p id={`${id}-error`} className="text-12 text-danger">
-                    {error.message}
-                </p>
+                <ErrorText id={`${id}-error`}>{error.message}</ErrorText>
             ) : (
                 hint !== undefined && (
                     <p id={`${id}-hint`} className="text-12 text-ink2">
@@ -53,6 +52,24 @@ export function Field({
                 )
             )}
         </div>
+    );
+}
+
+/**
+ * Mensagem de erro de um campo, com o ícone de alerta. Regra de negócio (Destaques,
+ * cores-e-destaques §7.3): `danger` e `out` têm luminância próxima, então o erro vem sempre com o
+ * ícone, e não só com a cor, para não se confundir com um valor de saída.
+ *
+ * @param props.id Id da mensagem, que o campo aponta em `aria-describedby`.
+ * @param props.children O que corrigir.
+ * @return A mensagem.
+ */
+export function ErrorText({ id, children }: { readonly id: string; readonly children: ReactNode }): ReactNode {
+    return (
+        <p id={id} className="flex items-start gap-1 text-12 text-danger">
+            <CircleAlertIcon aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+            <span>{children}</span>
+        </p>
     );
 }
 

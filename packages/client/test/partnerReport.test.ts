@@ -173,7 +173,7 @@ describe('lista de entradas sem sócio', () => {
             profileId: 'empresa',
             accounts: [{ id: 'pj', name: 'Conta PJ' }],
             creditCards: [],
-            categories: [{ id: 'receitas', profileId: 'empresa', name: 'Receitas', subCategories: [{ id: 'servicos', categoryId: 'receitas', name: 'Serviços', transactionCount: 1 }] }],
+            categories: [{ id: 'receitas', profileId: 'empresa', name: 'Receitas', icon: 'other', subCategories: [{ id: 'servicos', categoryId: 'receitas', name: 'Serviços', transactionCount: 1 }] }],
             tags: [],
             otherProfileAccounts: [{ id: 'nubank', name: 'Nubank', profileName: 'Pessoal' }],
         });

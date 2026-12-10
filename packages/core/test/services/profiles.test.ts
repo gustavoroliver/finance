@@ -55,6 +55,9 @@ describe('primeiro uso (perfis §1)', () => {
         const tree = await world.ok('categories.tree', { profileId: profile.id });
         expect(tree).toHaveLength(8);
         expect(tree.flatMap((category) => category.subCategories)).toHaveLength(17);
+        // Regra de negócio (Categorias, categorias-e-tags §2.5): cada sugestão já vem com o ícone dela.
+        expect(tree.find((category) => category.name === 'Moradia')?.icon).toBe('home');
+        expect(tree.find((category) => category.name === 'Investimentos')?.icon).toBe('investments');
     });
 
     it('pode dispensar as categorias sugeridas', async () => {

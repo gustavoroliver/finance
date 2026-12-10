@@ -595,6 +595,7 @@ maiúsculas (§3.11). Regras em [Categorias e tags](../regras-de-negocio/categor
 |---|---|---|---|
 | `profile_id` | TEXT | NN, FK → `profiles`, `CASCADE` | propriedade |
 | `name` | TEXT | NN, `<= 45` | |
+| `icon` | TEXT | NN, padrão `'other'`, 1 a 30 caracteres | chave do ícone (`CATEGORY_ICONS`); sem `CHECK` da lista, validada pelo núcleo ([Categorias e tags §2.5](../regras-de-negocio/categorias-e-tags.md#25-ícone-da-categoria)) |
 
 Índices: `idx_transaction_categories_profile_id`; `uq_transaction_categories_profile_name`
 `(profile_id, name COLLATE NOCASE)`, único parcial.
@@ -1089,6 +1090,7 @@ descartados — ver [decisões](../decisoes.md) ([ADR 35](../decisoes.md#adr-35)
 | 8 | `0008_default_sources.sql` | `profiles.default_account_id` e `default_credit_card_id` |
 | 9 | `0009_sync_tables.sql` | Tabelas da sincronização |
 | 10 | `0010_partial_payments.sql` | `transactions.partial_of_id` (parte paga de um lançamento); investimentos (tipo 4) convertidos em transferência nas transações, recorrências e filtros de relatório salvos |
+| 11 | `0011_category_icons.sql` | `transaction_categories.icon`; as categorias com o nome de uma sugestão do primeiro uso recebem o ícone dela, as demais `other` |
 
 Toda migration nova ajusta a versão do `packages/sqlite-better` (regra de versionamento do
 `CLAUDE.md`) e exige `pnpm embed:migrations`.

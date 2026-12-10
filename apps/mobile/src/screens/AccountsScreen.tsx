@@ -142,7 +142,7 @@ export function AccountsScreen(): ReactNode {
                     const active = data.accounts.filter((account) => !account.disabled);
                     const disabled = data.accounts.filter((account) => account.disabled);
                     if (data.accounts.length === 0) {
-                        return <EmptyState title="Nenhuma conta" body="Toque em + para criar a primeira conta do perfil." />;
+                        return <EmptyState icon="accounts" title="Nenhuma conta" body="Toque em + para criar a primeira conta do perfil." />;
                     }
                     return (
                         <>
@@ -151,7 +151,7 @@ export function AccountsScreen(): ReactNode {
                                     <AppText className="text-13 text-muted">Conta</AppText>
                                     <AppText className="text-13 text-muted">saldo no fim do mês</AppText>
                                 </View>
-                                {active.length === 0 ? <EmptyState title="Nenhuma conta ativa" body="As contas desativadas estão abaixo." /> : renderGroup(active)}
+                                {active.length === 0 ? <EmptyState icon="accounts" title="Nenhuma conta ativa" body="As contas desativadas estão abaixo." /> : renderGroup(active)}
                                 <View accessibilityLabel="Totais do perfil" className="gap-0.5 px-1">
                                     <View className="flex-row justify-between">
                                         <AppText className="text-13 text-muted">Total consolidado</AppText>

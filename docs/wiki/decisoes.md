@@ -41,6 +41,7 @@ substituída ganha o status "substituída por §M" em vez de ser apagada ou renu
 - [25. Folhas inferiores sobre o `Modal` do React Native](#adr-25)
 - [26. Metro resolve os pacotes do app como singletons, em vez de `node-linker=hoisted`](#adr-26)
 - [95. Esquema de cores voltado à legibilidade dos dados](#adr-95)
+- [96. Ícones como segundo canal, e ícone escolhido por categoria](#adr-96)
 
 **Núcleo e banco de dados**
 
@@ -1166,3 +1167,18 @@ substituída ganha o status "substituída por §M" em vez de ser apagada ou renu
   - Atkinson Hyperlegible, usada no protótipo: troca de dependência nos dois apps fora do escopo de cores e sem garantia de algarismos tabulares, exigidos pela [desktop §7.4](arquitetura/desktop.md#74-sinal-tipográfico-e-algarismos-tabulares).
   - Tema de alto contraste já nesta entrega: cabe no mesmo mecanismo de variáveis, mas dobraria a revisão de telas; fica para depois.
 - **Consequências:** `in` e `out` continuam com luminância próxima entre si, o que obriga sinal, seta e textura como segundo canal; mais tokens para manter nos dois temas, protegidos por um teste de contraste dos pares de texto. Reabriria: um tema de alto contraste, ou a adoção de uma fonte de legibilidade com algarismos tabulares.
+
+<a id="adr-96"></a>
+
+## 96. Ícones como segundo canal, e ícone escolhido por categoria
+
+- **Status:** vigente
+- **Contexto:** o desktop usava ícones só em controles (chevrons, fechar, check) e o menu lateral de 15 itens era só texto; o celular tinha 11 desenhos próprios. As regras de cor ([ADR 95](#adr-95)) já pediam seta na escolha de entrada/saída e ícone de alerta no erro, sem que existissem. As categorias se distinguiam só pelo nome.
+- **Decisão:** convenção de ícones em [desktop §7.8](arquitetura/desktop.md#78-ícones), válida nos dois apps: ícone sempre ao lado do texto, decorativo, no menu lateral, nas ações de criar/editar/excluir/importar/copiar, na escolha de tipo, no erro de campo e no estado vazio. Toda categoria ganha um ícone de um conjunto fechado de chaves guardado em `transaction_categories.icon` (migration `0011`), trocado pela rota `categories.update` ([Categorias e tags §2.5](regras-de-negocio/categorias-e-tags.md#25-ícone-da-categoria)). O desktop desenha com `lucide-react`; o celular mantém o `Icon.tsx` próprio, com os desenhos novos copiados do lucide.
+- **Alternativas descartadas:**
+  - `lucide-react-native` no celular: igualaria os desenhos por dependência, mas substituiria o `Icon.tsx` inteiro; copiar os SVGs dá o mesmo resultado sem dependência nova, por decisão do usuário.
+  - Ícone livre por categoria (emoji ou desenho do usuário): emoji muda de desenho entre sistemas e não segue a cor do tema.
+  - `CHECK` com a lista de chaves na coluna: cada ícone novo pediria recriar a tabela no SQLite; o núcleo valida, e lê chave desconhecida como `other`.
+  - Rota própria `categories.setIcon`: o ícone opcional em `categories.update` não muda a invalidação nem o mapa de rotas.
+- **Consequências:** um ícone de categoria novo pede a chave no núcleo, o nome no `client` e o desenho nos dois apps; os três `Record` sobre a união quebram a compilação se faltar algum. Os testes de ponta a ponta procuram os botões de criar pelo texto sem o `+` ("Nova conta"), com `exact`. Reabriria: ícone também na subcategoria, ou no seletor de subcategoria e nas linhas de lançamento.
+

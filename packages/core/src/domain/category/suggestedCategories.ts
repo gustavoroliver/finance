@@ -1,6 +1,10 @@
+import type { CategoryIcon } from './CategoryIcon.ts';
+
 /** Uma categoria sugerida e as subcategorias que vêm com ela. */
 export interface SuggestedCategory {
     readonly name: string;
+    /** O mesmo que a migration `0011` deu às categorias antigas com este nome. */
+    readonly icon: CategoryIcon;
     readonly subCategories: readonly string[];
 }
 
@@ -11,12 +15,12 @@ export interface SuggestedCategory {
  * salva. São só sugestões — o usuário renomeia ou exclui à vontade.
  */
 export const SUGGESTED_CATEGORIES: readonly SuggestedCategory[] = [
-    { name: 'Moradia', subCategories: ['Aluguel', 'Condomínio', 'Energia'] },
-    { name: 'Alimentação', subCategories: ['Mercado', 'Restaurantes', 'Delivery'] },
-    { name: 'Transporte', subCategories: ['Combustível', 'App de transporte'] },
-    { name: 'Assinaturas', subCategories: ['Streaming', 'Software'] },
-    { name: 'Compras', subCategories: ['Eletrônicos', 'Vestuário'] },
-    { name: 'Saúde', subCategories: ['Farmácia', 'Plano'] },
-    { name: 'Renda', subCategories: ['Salário', 'Freelance'] },
-    { name: 'Investimentos', subCategories: ['Aporte'] },
+    { name: 'Moradia', icon: 'home', subCategories: ['Aluguel', 'Condomínio', 'Energia'] },
+    { name: 'Alimentação', icon: 'food', subCategories: ['Mercado', 'Restaurantes', 'Delivery'] },
+    { name: 'Transporte', icon: 'transport', subCategories: ['Combustível', 'App de transporte'] },
+    { name: 'Assinaturas', icon: 'subscriptions', subCategories: ['Streaming', 'Software'] },
+    { name: 'Compras', icon: 'shopping', subCategories: ['Eletrônicos', 'Vestuário'] },
+    { name: 'Saúde', icon: 'health', subCategories: ['Farmácia', 'Plano'] },
+    { name: 'Renda', icon: 'income', subCategories: ['Salário', 'Freelance'] },
+    { name: 'Investimentos', icon: 'investments', subCategories: ['Aporte'] },
 ];

@@ -2,6 +2,7 @@ import { categoryTransactionCount, filterCategories, formatCategoryCount, useCat
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
+import { CategoryBadge } from '../registries/CategoryIconSheet.tsx';
 import { NameSheet } from '../registries/NameSheet.tsx';
 import { useActiveProfile } from '../shell/ActiveProfile.tsx';
 import { categoryRoute } from '../shell/routes.ts';
@@ -90,6 +91,7 @@ export function CategoriesScreen(): ReactNode {
                                                 }}
                                                 className={`min-h-15 flex-row items-center justify-between gap-3 px-3.5 py-2.5 active:bg-line2 ${index === 0 ? '' : 'border-t border-line2'}`}
                                             >
+                                                <CategoryBadge icon={branch.icon} />
                                                 <View className="min-w-0 flex-1">
                                                     <AppText numberOfLines={1}>{branch.name}</AppText>
                                                     <AppText className="text-12 text-muted">{detail}</AppText>

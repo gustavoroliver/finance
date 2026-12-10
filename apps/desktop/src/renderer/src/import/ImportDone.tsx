@@ -1,6 +1,7 @@
 import type { ImportResponse } from '@finance/core';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { UploadIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { outcomeText } from './importView.ts';
 
@@ -24,6 +25,7 @@ export function ImportDone({ outcome, onAnother }: { readonly outcome: ImportRes
                     <Link to="/transactions">Ver transações</Link>
                 </Button>
                 <Button variant="outline" className="border-line text-13 font-normal" onClick={onAnother}>
+                    <UploadIcon aria-hidden="true" />
                     Importar outro arquivo
                 </Button>
             </div>

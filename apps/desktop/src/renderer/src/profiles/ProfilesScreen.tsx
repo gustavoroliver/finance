@@ -16,6 +16,7 @@ import type { ProfileResponse } from '@finance/core';
 import { useState, type ReactNode } from 'react';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
 import { toast } from 'sonner';
+import { PlusIcon } from 'lucide-react';
 import { FormDialog, RowAction, SectionHeader, StatusTag } from '@/components/entityUi';
 import { Field, fieldAria, toFieldErrors } from '@/components/form';
 import { Button } from '@/components/ui/button';
@@ -61,7 +62,8 @@ export function ProfilesScreen(): ReactNode {
                             setDialog({ mode: 'create' });
                         }}
                     >
-                        + Novo perfil
+                        <PlusIcon aria-hidden="true" />
+                        Novo perfil
                     </Button>
                 }
             />

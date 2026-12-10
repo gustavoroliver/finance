@@ -10,9 +10,10 @@ import {
     usePartners,
 } from '@finance/client';
 import { PARTNER_NAME_MAX_LENGTH, type PartnerResponse } from '@finance/core';
-import { XIcon } from 'lucide-react';
+import { PlusIcon, XIcon } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { ErrorText } from '@/components/form';
 import { SectionHeader } from '@/components/entityUi';
 import { EmptyState, QueryState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -264,9 +265,7 @@ function PartnerRow({
                     }}
                 />
                 {row.nameError !== null && (
-                    <p id={`${nameId}-error`} className="text-12 text-danger">
-                        {row.nameError}
-                    </p>
+                    <ErrorText id={`${nameId}-error`}>{row.nameError}</ErrorText>
                 )}
             </div>
             <div className="flex flex-col gap-1">
@@ -296,9 +295,7 @@ function PartnerRow({
                     </span>
                 </div>
                 {row.percentageError !== null && (
-                    <p id={`${percentageId}-error`} className="text-12 text-danger">
-                        {row.percentageError}
-                    </p>
+                    <ErrorText id={`${percentageId}-error`}>{row.percentageError}</ErrorText>
                 )}
             </div>
             <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remover ${row.label === 'Sem nome' ? 'sócio' : row.label}`} onClick={onRemove} className="mt-0.5 text-muted hover:text-danger">
@@ -357,7 +354,8 @@ function NewPartnerRow({ color, onAdd }: { readonly color: number; readonly onAd
                 <p className="mt-1 text-12 text-muted">Entra com 0%; ajuste a participação de todos.</p>
             </div>
             <Button type="button" variant="outline" disabled={name.trim() === ''} onClick={add}>
-                + Adicionar
+                <PlusIcon aria-hidden="true" />
+                Adicionar
             </Button>
             <span />
         </div>

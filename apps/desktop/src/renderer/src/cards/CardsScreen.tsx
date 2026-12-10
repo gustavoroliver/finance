@@ -23,6 +23,7 @@ import {
 import type { AccountInPeriodResponse, CreditCardInPeriodResponse, CreditCardListResponse, InvoiceCycleResponse } from '@finance/core';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CreditCardIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { ListViewSwitch } from '@/components/ListViewSwitch';
 import { DetailPane, ListPane, PaneLayout } from '@/components/PaneLayout';
 import { EmptyState, QueryState, Skeleton } from '@/components/states';
@@ -109,9 +110,9 @@ export function CardsScreen(): ReactNode {
                             <DetailPane label="Fatura">
                                 {open === null ? (
                                     list.creditCards.length === 0 ? (
-                                        <EmptyState title="Nenhum cartão" description="Cadastre um cartão para ver a fatura do mês." />
+                                        <EmptyState icon={CreditCardIcon} title="Nenhum cartão" description="Cadastre um cartão para ver a fatura do mês." />
                                     ) : (
-                                        <EmptyState title={`Nenhum cartão ${view === 'active' ? 'ativo' : 'desativado'}`} description="Troque a visualização na lista para ver os outros cartões." />
+                                        <EmptyState icon={CreditCardIcon} title={`Nenhum cartão ${view === 'active' ? 'ativo' : 'desativado'}`} description="Troque a visualização na lista para ver os outros cartões." />
                                     )
                                 ) : (
                                     <CardInvoice
@@ -237,7 +238,8 @@ function CardList({
                     <div className="flex items-center justify-between px-5 pt-5 pb-3">
                         <h1 className="text-20 font-semibold">Cartões</h1>
                         <Button variant="outline" size="sm" className="text-13 font-normal" disabled={!canCreate} title={canCreate ? undefined : 'Reative ou crie uma conta para pagar o cartão.'} onClick={onCreate}>
-                            + Novo cartão
+                            <PlusIcon aria-hidden="true" />
+                            Novo cartão
                         </Button>
                     </div>
                     <ListViewSwitch
@@ -384,7 +386,7 @@ function CardInvoice({
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={onEdit}>Editar cartão</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={onEdit}><PencilIcon aria-hidden="true" />Editar cartão</DropdownMenuItem>
                             {/* O desativado não aceita lançamentos novos, então não pode ser o padrão (banco-de-dados §4.1). */}
                             <DropdownMenuItem
                                 disabled={creditCard.disabled}
@@ -397,6 +399,7 @@ function CardInvoice({
                             <DropdownMenuItem onSelect={onToggle}>{creditCard.disabled ? 'Reativar cartão' : 'Desativar cartão'}</DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                                <Trash2Icon aria-hidden="true" />
                                 Excluir cartão…
                             </DropdownMenuItem>
                         </DropdownMenuContent>

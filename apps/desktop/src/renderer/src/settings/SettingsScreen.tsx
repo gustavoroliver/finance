@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { UploadIcon } from 'lucide-react';
 import { Skeleton } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -112,7 +113,7 @@ function DataCopySection({ info }: { readonly info: AppInfo | undefined }): Reac
         <SettingsCard title="Dados">
             <SettingRow label="Importar transações" description="De um arquivo CSV de outro app ou planilha">
                 <Button variant="outline" className="border-line text-13 font-normal" asChild>
-                    <Link to="/settings/import">Importar…</Link>
+                    <Link to="/settings/import"><UploadIcon aria-hidden="true" />Importar…</Link>
                 </Button>
             </SettingRow>
             <SettingRow

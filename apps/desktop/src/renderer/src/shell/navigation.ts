@@ -1,4 +1,22 @@
 import type { ProfileResponse } from '@finance/core';
+import {
+    ArrowLeftRightIcon,
+    CalendarDaysIcon,
+    ChartColumnIcon,
+    CircleUserIcon,
+    CreditCardIcon,
+    GoalIcon,
+    LandmarkIcon,
+    LayoutDashboardIcon,
+    MonitorSmartphoneIcon,
+    NotebookPenIcon,
+    ScrollTextIcon,
+    SettingsIcon,
+    ShapesIcon,
+    TagIcon,
+    UsersIcon,
+    type LucideIcon,
+} from 'lucide-react';
 
 /*
  * Mapa da navegação do shell (desktop §8), separado dos componentes: o menu, a
@@ -29,6 +47,11 @@ export type AppPath =
 /** Item da barra lateral. */
 export interface MenuItem {
     readonly label: string;
+    /**
+     * Ícone ao lado do rótulo (desktop §7.8): ajuda a achar o item de relance numa lista de 15.
+     * É decorativo; o rótulo continua sempre visível e é o nome do link.
+     */
+    readonly icon: LucideIcon;
     readonly to: AppPath;
     /**
      * Prefixo dos caminhos que pertencem ao item: "Relatórios" fica marcado também no editor
@@ -46,23 +69,23 @@ export interface MenuItem {
  * no meio.
  */
 export const MENU: readonly MenuItem[] = [
-    { label: 'Visão geral', to: '/', section: '/', businessOnly: false },
-    { label: 'Transações', to: '/transactions', section: '/transactions', businessOnly: false },
+    { label: 'Visão geral', icon: LayoutDashboardIcon, to: '/', section: '/', businessOnly: false },
+    { label: 'Transações', icon: ArrowLeftRightIcon, to: '/transactions', section: '/transactions', businessOnly: false },
     // Entre Transações e Calendário: os mesmos lançamentos em vários meses.
-    { label: 'Extrato', to: '/statement', section: '/statement', businessOnly: false },
+    { label: 'Extrato', icon: ScrollTextIcon, to: '/statement', section: '/statement', businessOnly: false },
     // Junto de Transações e do Extrato: são os mesmos lançamentos, por dia.
-    { label: 'Calendário', to: '/calendar', section: '/calendar', businessOnly: false },
-    { label: 'Contas', to: '/accounts', section: '/accounts', businessOnly: false },
-    { label: 'Cartões', to: '/cards', section: '/cards', businessOnly: false },
-    { label: 'Relatórios', to: '/reports', section: '/reports', businessOnly: false },
-    { label: 'Metas', to: '/goals', section: '/goals', businessOnly: false },
-    { label: 'Categorias', to: '/categories', section: '/categories', businessOnly: false },
-    { label: 'Sócios', to: '/partners', section: '/partners', businessOnly: true },
-    { label: 'Tags', to: '/tags', section: '/tags', businessOnly: false },
-    { label: 'Anotações', to: '/notes', section: '/notes', businessOnly: false },
-    { label: 'Perfis', to: '/profiles', section: '/profiles', businessOnly: false },
-    { label: 'Dispositivos', to: '/devices', section: '/devices', businessOnly: false },
-    { label: 'Ajustes', to: '/settings', section: '/settings', businessOnly: false },
+    { label: 'Calendário', icon: CalendarDaysIcon, to: '/calendar', section: '/calendar', businessOnly: false },
+    { label: 'Contas', icon: LandmarkIcon, to: '/accounts', section: '/accounts', businessOnly: false },
+    { label: 'Cartões', icon: CreditCardIcon, to: '/cards', section: '/cards', businessOnly: false },
+    { label: 'Relatórios', icon: ChartColumnIcon, to: '/reports', section: '/reports', businessOnly: false },
+    { label: 'Metas', icon: GoalIcon, to: '/goals', section: '/goals', businessOnly: false },
+    { label: 'Categorias', icon: ShapesIcon, to: '/categories', section: '/categories', businessOnly: false },
+    { label: 'Sócios', icon: UsersIcon, to: '/partners', section: '/partners', businessOnly: true },
+    { label: 'Tags', icon: TagIcon, to: '/tags', section: '/tags', businessOnly: false },
+    { label: 'Anotações', icon: NotebookPenIcon, to: '/notes', section: '/notes', businessOnly: false },
+    { label: 'Perfis', icon: CircleUserIcon, to: '/profiles', section: '/profiles', businessOnly: false },
+    { label: 'Dispositivos', icon: MonitorSmartphoneIcon, to: '/devices', section: '/devices', businessOnly: false },
+    { label: 'Ajustes', icon: SettingsIcon, to: '/settings', section: '/settings', businessOnly: false },
 ];
 
 /**

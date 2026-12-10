@@ -46,7 +46,7 @@ describe('nomes de cadastro (banco-de-dados §4.1 a §4.9)', () => {
     });
 
     it('renomear não muda identidade nem dono', () => {
-        const category = Category.create({ id: CategoryId('00000000-0000-4000-8000-000000000003'), profileId, name: 'Moradia' });
+        const category = Category.create({ id: CategoryId('00000000-0000-4000-8000-000000000003'), profileId, name: 'Moradia', icon: 'home' });
         const renamed = category.rename('Casa');
         expect(renamed).toMatchObject({ id: category.id, profileId, name: 'Casa' });
         expect(category.name).toBe('Moradia');

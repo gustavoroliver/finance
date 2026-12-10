@@ -20,6 +20,7 @@ import {
 import type { AccountInPeriodResponse, AccountListResponse, BalancePairResponse, StatementResponse } from '@finance/core';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
+import { LandmarkIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { ListViewSwitch } from '@/components/ListViewSwitch';
 import { DetailPane, ListPane, PaneLayout } from '@/components/PaneLayout';
 import { EmptyState, QueryState, Skeleton } from '@/components/states';
@@ -89,9 +90,9 @@ export function AccountsScreen(): ReactNode {
                             <DetailPane label="Extrato">
                                 {open === null ? (
                                     list.accounts.length === 0 ? (
-                                        <EmptyState title="Nenhuma conta" description="Crie uma conta para ver o extrato do mês." />
+                                        <EmptyState icon={LandmarkIcon} title="Nenhuma conta" description="Crie uma conta para ver o extrato do mês." />
                                     ) : (
-                                        <EmptyState title={`Nenhuma conta ${view === 'active' ? 'ativa' : 'desativada'}`} description="Troque a visualização na lista para ver as outras contas." />
+                                        <EmptyState icon={LandmarkIcon} title={`Nenhuma conta ${view === 'active' ? 'ativa' : 'desativada'}`} description="Troque a visualização na lista para ver as outras contas." />
                                     )
                                 ) : (
                                     <AccountStatement
@@ -184,7 +185,8 @@ function AccountList({
                     <div className="flex items-center justify-between px-5 pt-5 pb-3">
                         <h1 className="text-20 font-semibold">Contas</h1>
                         <Button variant="outline" size="sm" className="text-13 font-normal" onClick={onCreate}>
-                            + Nova conta
+                            <PlusIcon aria-hidden="true" />
+                            Nova conta
                         </Button>
                     </div>
                     <ListViewSwitch
@@ -318,6 +320,7 @@ function AccountStatement({
                 </div>
                 <div className="flex gap-2">
                     <Button variant="outline" size="lg" className="px-3.5 font-normal" onClick={onEdit}>
+                        <PencilIcon aria-hidden="true" />
                         Editar conta
                     </Button>
                     <DropdownMenu>
@@ -339,6 +342,7 @@ function AccountStatement({
                             <DropdownMenuItem onSelect={onToggle}>{account.disabled ? 'Reativar conta' : 'Desativar conta'}</DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                                <Trash2Icon aria-hidden="true" />
                                 Excluir conta…
                             </DropdownMenuItem>
                         </DropdownMenuContent>

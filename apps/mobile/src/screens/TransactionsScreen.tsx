@@ -192,7 +192,7 @@ export function TransactionsScreen(): ReactNode {
             {state.table === null && state.error === null && <LoadingState label="Abrindo as transações…" />}
             {state.table !== null && items.length === 0 && (
                 <View className="p-4">
-                    <EmptyState title={active === 0 && filters.search.trim() === '' ? 'Nenhum lançamento neste mês' : 'Nenhum lançamento com estes filtros'} body="Lance pelo + no canto da tela." />
+                    <EmptyState icon="transactions" title={active === 0 && filters.search.trim() === '' ? 'Nenhum lançamento neste mês' : 'Nenhum lançamento com estes filtros'} body="Lance pelo + no canto da tela." />
                 </View>
             )}
             {items.length > 0 && (

@@ -1,3 +1,4 @@
+import type { CategoryIcon } from '../../domain/category/CategoryIcon.ts';
 import type { CategoryId, ProfileId, SubCategoryId } from '../../domain/shared/ids.ts';
 
 /** Categoria nova num perfil. */
@@ -6,10 +7,14 @@ export interface CreateCategoryCommand {
     readonly name: string;
 }
 
-/** Renomear uma categoria. */
-export interface RenameCategoryCommand {
+/**
+ * Renomear uma categoria e, opcionalmente, trocar o ícone. `icon` nulo mantém o atual, para que
+ * a tela que só renomeia não precise saber do ícone, nem o apague sem querer.
+ */
+export interface UpdateCategoryCommand {
     readonly id: CategoryId;
     readonly name: string;
+    readonly icon: CategoryIcon | null;
 }
 
 /** Subcategoria nova numa categoria. */

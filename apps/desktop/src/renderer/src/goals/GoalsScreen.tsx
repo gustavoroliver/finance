@@ -21,6 +21,7 @@ import {
 import type { GoalProgressResponse } from '@finance/core';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
+import { GoalIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { ListViewSwitch } from '@/components/ListViewSwitch';
 import { DetailPane, ListPane, PaneLayout } from '@/components/PaneLayout';
 import { ProgressBar } from '@/components/ProgressBar';
@@ -85,7 +86,7 @@ export function GoalsScreen(): ReactNode {
                             <DetailPane label="Detalhe da meta">
                                 {open === null ? (
                                     list.length === 0 ? (
-                                        <EmptyState title="Nenhuma meta" description="Crie uma meta em “+ Nova meta” e vincule a ela as receitas e transferências que guardam dinheiro para o objetivo." />
+                                        <EmptyState icon={GoalIcon} title="Nenhuma meta" description="Crie uma meta em “+ Nova meta” e vincule a ela as receitas e transferências que guardam dinheiro para o objetivo." />
                                     ) : (
                                         <EmptyState title={EMPTY_VIEW[view]} description="Troque a visualização na lista para ver as outras metas." />
                                     )
@@ -159,7 +160,8 @@ function GoalList({
                     <div className="flex items-center justify-between px-5 pt-5 pb-3">
                         <h1 className="text-20 font-semibold">Metas</h1>
                         <Button variant="outline" size="sm" className="text-13 font-normal" onClick={onCreate}>
-                            + Nova meta
+                            <PlusIcon aria-hidden="true" />
+                            Nova meta
                         </Button>
                     </div>
                     <ListViewSwitch views={GOAL_LIST_VIEWS} value={view} format={formatGoalListView} onChange={onViewChange} />
@@ -253,6 +255,7 @@ function GoalDetail({
                 </div>
                 <div className="flex gap-2">
                     <Button variant="outline" size="lg" className="px-3.5 font-normal" onClick={onEdit}>
+                        <PencilIcon aria-hidden="true" />
                         Editar meta
                     </Button>
                     <DropdownMenu>
@@ -265,6 +268,7 @@ function GoalDetail({
                             <DropdownMenuItem onSelect={onToggleArchive}>{goal.archived ? 'Reativar meta' : 'Arquivar meta'}</DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                                <Trash2Icon aria-hidden="true" />
                                 Excluir meta…
                             </DropdownMenuItem>
                         </DropdownMenuContent>

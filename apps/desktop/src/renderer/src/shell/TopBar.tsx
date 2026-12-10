@@ -1,6 +1,6 @@
 import { formatMonthLong, formatStatementRange, statementPeriods } from '@finance/client';
 import { Link, useLocation, useSearch } from '@tanstack/react-router';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { parseStatementSearch, resolveStatementRange } from '@/statement/statementSearch';
@@ -26,7 +26,8 @@ export function TopBar({ showMonth, showRange }: { readonly showMonth: boolean; 
             <div className="flex items-center gap-2.5">
                 <ThemeMenu />
                 <Button onClick={panel.openNew} aria-keyshortcuts="N">
-                    + Lançamento
+                    <PlusIcon aria-hidden="true" />
+                    Lançamento
                 </Button>
             </div>
         </header>

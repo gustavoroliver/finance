@@ -1,4 +1,5 @@
 import { Category } from '../../domain/category/Category.ts';
+import { readCategoryIcon } from '../../domain/category/CategoryIcon.ts';
 import { SubCategory } from '../../domain/category/SubCategory.ts';
 import { CategoryId, ProfileId, SubCategoryId } from '../../domain/shared/ids.ts';
 import type { Clock } from '../../ports/Clock.ts';
@@ -6,7 +7,7 @@ import type { Database, SqlRow } from '../../ports/Database.ts';
 import type { CategoryRepository } from '../../repositories/CategoryRepository.ts';
 import { RowReader } from './RowReader.ts';
 
-const SELECT_CATEGORY = 'SELECT c.id, c.profile_id, c.name FROM transaction_categories c';
+const SELECT_CATEGORY = 'SELECT c.id, c.profile_id, c.name, c.icon FROM transaction_categories c';
 
 // A subcategoria só está viva com a categoria viva, e o perfil vem da categoria: a
 // subcategoria não tem `profile_id` próprio (banco-de-dados §4.9).
@@ -98,11 +99,11 @@ export class SqliteCategoryRepository implements CategoryRepository {
      */
     public saveCategory(category: Category): void {
         this.database.run(
-            `INSERT INTO transaction_categories (id, profile_id, name, updated_at)
-            VALUES (:id, :profileId, :name, :now)
-            ON CONFLICT (id) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at
+            `INSERT INTO transaction_categories (id, profile_id, name, icon, updated_at)
+            VALUES (:id, :profileId, :name, :icon, :now)
+            ON CONFLICT (id) DO UPDATE SET name = excluded.name, icon = excluded.icon, updated_at = excluded.updated_at
             WHERE transaction_categories.deleted_at IS NULL`,
-            { id: category.id, profileId: category.profileId, name: category.name, now: this.clock.now() },
+            { id: category.id, profileId: category.profileId, name: category.name, icon: category.icon, now: this.clock.now() },
         );
     }
 
@@ -170,7 +171,12 @@ export class SqliteCategoryRepository implements CategoryRepository {
      */
     private toCategory(row: SqlRow): Category {
         const reader = new RowReader('transaction_categories', row);
-        return Category.restore({ id: CategoryId(reader.text('id')), profileId: ProfileId(reader.text('profile_id')), name: reader.text('name') });
+        return Category.restore({
+            id: CategoryId(reader.text('id')),
+            profileId: ProfileId(reader.text('profile_id')),
+            name: reader.text('name'),
+            icon: readCategoryIcon(reader.text('icon')),
+        });
     }
 
     /**

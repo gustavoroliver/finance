@@ -335,7 +335,7 @@ são fixadas por vetores de ouro ([celular §8](mobile.md#8-paridade-entre-runti
 | Radix (pacote `radix-ui`) + shadcn/ui | Componentes ([`components/ui`](../../../apps/desktop/src/renderer/src/components/ui/)) | Diálogos, menus, menus de contexto, popovers, tooltips e navegação por teclado acessíveis; o código dos componentes é do repositório, com as classes traduzidas para os tokens (`bg-primary` → `bg-accent`, `text-muted-foreground` → `text-muted`). |
 | Recharts, pelo `Chart` do shadcn/ui | Gráficos ([`chart.tsx`](../../../apps/desktop/src/renderer/src/components/ui/chart.tsx)) | O volume é de dezenas de pontos (SVG sobra), a cor de cada série é restrita a um token e lida de variável CSS (tema sem código), e o `Chart` foi reescrito sem `Intl`. Todo gráfico vem com a tabela equivalente. |
 | sonner | Avisos (*toasts*) | Componente `Sonner` do shadcn/ui. |
-| lucide-react | Ícones | — |
+| lucide-react | Ícones | Mesmo traço do shadcn/ui; os desenhos novos do celular são copiados dele ([§7.8](#78-ícones)). |
 | Tailwind CSS v4 | Estilo | Mesmo vocabulário de classes do NativeWind do celular ([§6](#6-tokens-e-tema)). |
 
 O TypeScript do desktop roda no mesmo modo estrito do núcleo. Duas decisões da mesma família ficam
@@ -453,6 +453,34 @@ situação da fatura) → detalhe.
 - No celular: barra inferior com Início, Transações, Contas, Cartões e Mais; alvos de toque de pelo
   menos 44 px; escolhas em folhas inferiores ([celular §5](mobile.md#5-shell-e-navegação)).
 - A importação de arquivos (CSV) existe só no desktop ([Importação](../regras-de-negocio/importacao.md)).
+
+### 7.8 Ícones
+
+Ícone acompanha o texto, nunca o substitui sem nome acessível: ajuda a achar de relance, mas o
+rótulo é o que diz o que é ([ADR 96](../decisoes.md#adr-96)).
+
+- **Fonte:** no desktop, `lucide-react`; no celular, os SVGs de
+  [`Icon.tsx`](../../../apps/mobile/src/ui/Icon.tsx), sem dependência nova — os ícones novos copiam
+  o desenho do lucide, para que a mesma coisa tenha o mesmo ícone nas duas plataformas. Cor só por
+  token (`text-*` no desktop, `tone` no celular).
+- **Decorativo por padrão:** `aria-hidden` (desktop) ou fora da árvore de acessibilidade
+  (celular), com o texto ao lado. Botão só de ícone tem `aria-label`/`accessibilityLabel` com a
+  ação e o alvo ("Trocar o ícone de Moradia").
+- **Menu lateral do desktop:** cada item tem um ícone de 16 px antes do rótulo, `ink2`, e
+  `soft-ink` no item ativo; o ícone faz parte do `MenuItem`
+  ([`navigation.ts`](../../../apps/desktop/src/renderer/src/shell/navigation.ts)), para que um item
+  novo sem ícone não compile.
+- **Ações:** criar usa `+` (`PlusIcon`) antes do texto ("Nova conta"), editar o lápis, excluir a
+  lixeira, importar a seta de envio e copiar as duas folhas. Ações secundárias e de navegação
+  (Desativar, Reativar, Voltar) ficam só no texto.
+- **Entrada e saída:** seta para cima na entrada, para baixo na saída e `⇄` na transferência, na
+  escolha de tipo do lançamento ([cores-e-destaques §7.4](cores-e-destaques.md#74-escolha-de-tipo-entradasaída)).
+- **Erro de campo:** ícone de alerta antes da mensagem (`ErrorText`, nos dois apps), porque
+  `danger` e `out` têm luminância próxima ([cores-e-destaques §7.3](cores-e-destaques.md#73-erro-e-ajuda)).
+- **Estado vazio:** ícone de 24 px em `muted` acima do título; o da entidade nas listas de
+  cadastro, a caixa vazia nas demais.
+- **Categoria:** o ícone da própria categoria num quadrado `soft`, na lista e no detalhe
+  ([Categorias e tags §2.5](../regras-de-negocio/categorias-e-tags.md#25-ícone-da-categoria)).
 
 ## 8. Shell e navegação
 
