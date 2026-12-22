@@ -27,7 +27,10 @@ export interface NaturalKey {
  */
 export interface SyncedTable {
     readonly name: string;
-    /** Coluna da lápide: `deleted_at` nas tabelas de domínio, `removed_at` nos membros. */
+    /**
+     * Coluna da lápide: `deleted_at` nas tabelas de domínio, que uma escrita mais nova restaura,
+     * e `removed_at` nos membros, que é permanente (sincronizacao §4.5).
+     */
     readonly tombstone: 'deleted_at' | 'removed_at';
     /**
      * Caches derivados que nunca sincronizam: uma linha recebida os grava com `0` e o

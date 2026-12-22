@@ -60,6 +60,17 @@ export const syncBatchRequest = z
         through: VersionVector.of(batch.through),
     }));
 
+/**
+ * Lote da etapa "membros primeiro". Ele é aplicado antes de se saber se o par segue no grupo,
+ * então não pode carregar mais do que a lista de membros: dados de domínio só passam depois da
+ * conferência.
+ * Regra de negócio (Sincronização, sincronizacao §5.6, passo 3): o lote é só de `sync_members`.
+ */
+export const syncMembersBatchRequest = syncBatchRequest.refine(
+    (batch) => batch.changes.every((change) => [...change.rows, ...change.cells].every((entry) => entry.table.name === 'sync_members')),
+    'a etapa de membros só aceita sync_members',
+);
+
 const deviceNameField = z.string().trim().min(1).max(60);
 
 export const syncStatusRequest = z.strictObject({});

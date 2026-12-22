@@ -6,9 +6,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { copyDatabaseTo, createCore, openDatabase } from '../../src/index.ts';
 import { BusinessRuleViolation } from '../../src/domain/shared/errors.ts';
 import { DeviceId } from '../../src/domain/shared/ids.ts';
-import { syncBatchRequest } from '../../src/requests/syncRequests.ts';
+import { VersionVector } from '../../src/domain/sync/VersionVector.ts';
+import { syncBatchRequest, syncMembersBatchRequest } from '../../src/requests/syncRequests.ts';
 import { FixedClock, ManualWallClock, SequentialIds } from '../support/adapters.ts';
-import { device, domainDump, exchange, join, syncOf, testPublicKey } from '../support/syncSupport.ts';
+import { device, domainDump, effectiveClocks, exchange, join, pull, syncOf, testPublicKey } from '../support/syncSupport.ts';
 
 const folders: string[] = [];
 
@@ -93,5 +94,38 @@ describe('Membros, entrada e remoção (sincronizacao §4)', () => {
         expect(syncOf(desktop).activeMember(phoneId)).toBeNull();
         expect(syncOf(desktop).knownMember(phoneId)?.removedAt).not.toBeNull();
         expect(domainDump(phone)).toBe(domainDump(desktop));
+    });
+
+    it('a remoção não é desfeita por uma escrita mais nova, em qualquer ordem de chegada', () => {
+        const desktop = device(1);
+        desktop.profile();
+        const phone = device(2);
+        const tablet = device(3);
+        join(desktop, phone, 2);
+        join(desktop, tablet, 3);
+        const phoneId = syncOf(phone).requireState().deviceId;
+        syncOf(desktop).removeMember(phoneId);
+        phone.wall.set(desktop.wall.millis() + 60_000);
+        syncOf(phone).leaveGroup();
+        phone.database.run('UPDATE sync_members SET removed_at = NULL WHERE id = :id', { id: phoneId });
+
+        // O tablet ainda não soube da remoção e aceita a escrita mais nova; o desktop já soube.
+        pull(phone, tablet);
+        expect(syncOf(tablet).activeMember(phoneId)).not.toBeNull();
+        exchange(desktop, tablet);
+
+        expect(syncOf(desktop).activeMember(phoneId)).toBeNull();
+        expect(syncOf(tablet).activeMember(phoneId)).toBeNull();
+        expect(domainDump(tablet)).toBe(domainDump(desktop));
+        expect(effectiveClocks(tablet)).toEqual(effectiveClocks(desktop));
+    });
+
+    it('a etapa de membros recusa um lote com qualquer outra tabela', () => {
+        const desktop = device(1);
+        desktop.profile();
+        syncOf(desktop).createGroup({ name: 'Desktop', platform: 'desktop', publicKey: testPublicKey(1) });
+
+        expect(syncMembersBatchRequest.safeParse(syncOf(desktop).extract(VersionVector.EMPTY, 'members')).success).toBe(true);
+        expect(syncMembersBatchRequest.safeParse(syncOf(desktop).extract(VersionVector.EMPTY)).success).toBe(false);
     });
 });

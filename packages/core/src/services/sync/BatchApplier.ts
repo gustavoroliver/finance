@@ -340,6 +340,10 @@ class ApplyPass {
      * Last-writer-wins célula a célula contra o relógio efetivo local: a entrada em
      * `sync_cells` ou, sem ela, a da linha (sincronizacao §3.3). `materialized_count` é o máximo
      * dos dois, qualquer que seja o relógio (sincronizacao §3.6).
+     * Regra de negócio (Sincronização, sincronizacao §4.5): entre removido e não removido vence o
+     * removido, qualquer que seja o relógio. Pelo relógio, o próprio aparelho removido desfaria a
+     * remoção com uma escrita mais nova, direto ou por um membro que ainda não soube dela. A
+     * regra vale nos dois sentidos para que a ordem de chegada não mude o resultado.
      *
      * @param table Tabela.
      * @param id Linha local existente.
@@ -354,7 +358,8 @@ class ApplyPass {
         const winners: string[] = [];
         for (const [column, value] of Object.entries(incoming)) {
             const effective = cellClocks.get(column) ?? rowClock;
-            const newer = effective === null || provenance.clock.isAfter(effective);
+            const removalDiffers = column === 'removed_at' && (value === null) !== (local[column] === null);
+            const newer = removalDiffers ? value !== null : effective === null || provenance.clock.isAfter(effective);
             if (table.maxMerged.includes(column)) {
                 const current = local[column];
                 if (typeof value === 'number' && (typeof current !== 'number' || value > current)) {

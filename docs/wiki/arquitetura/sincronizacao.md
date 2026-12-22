@@ -110,7 +110,7 @@ Cada coluna de cada linha — uma **célula** — é resolvida de forma independ
 
 - **Por coluna, e não por linha:** se o celular recategoriza um lançamento enquanto o desktop corrige o valor dele, as duas edições são intencionais; last-writer-wins por linha descartaria uma em silêncio.
 - **Sem CRDT mais rico** (Automerge, Yjs): toda coluna é um escalar, e os únicos valores que se agregam — saldos — são derivados e não trafegam ([§3.6](#36-colunas-que-não-sincronizam)).
-- **Exclusão é só uma coluna.** `deleted_at` (ou `removed_at` em `sync_members`) é mesclado como qualquer célula. Uma edição concorrente em *outra* coluna não desfaz uma exclusão; restaurar é gravar `deleted_at = NULL` com relógio mais novo.
+- **Exclusão é só uma coluna.** `deleted_at` (ou `removed_at` em `sync_members`) é mesclado como qualquer célula. Uma edição concorrente em *outra* coluna não desfaz uma exclusão; restaurar é gravar `deleted_at = NULL` com relógio mais novo. `removed_at` é a exceção: uma remoção de membro nunca é desfeita, qualquer que seja o relógio ([§4.5](#45-remoção-e-sair-do-grupo)).
 
 **Onde mora:** `ApplyPass.mergeInto` em [BatchApplier.ts](../../../packages/core/src/services/sync/BatchApplier.ts). Testes: "edições concorrentes em colunas diferentes da mesma transação sobrevivem as duas" e "na mesma célula vence a escrita com o maior relógio" em [replication.test.ts](../../../packages/core/test/sync/replication.test.ts); "soft delete continua excluído quando o outro aparelho edita outra coluna" em [directed.test.ts](../../../packages/core/test/sync/directed.test.ts).
 
@@ -289,7 +289,7 @@ O lote viaja como DTO ([SyncBatchDto.ts](../../../packages/core/src/dto/sync/Syn
 
 `BatchApplier.apply` aplica um lote recebido **numa transação de banco só**, com `PRAGMA defer_foreign_keys = ON`, para que a ordem das linhas dentro do lote não importe.
 
-**Células, com a captura desligada.** Cada criação é inserida se a linha não existe (com o `created_at` da origem e caches em `0`) ou mesclada célula a célula se já existe (id determinístico criado nos dois, ou lote repetido). Cada célula só é gravada se o relógio recebido for maior que o efetivo local; `materialized_count` fica com o máximo. As colisões são resolvidas antes de cada escrita ([§3.8](#38-colisões-de-chave-natural)). Em seguida o HLC local avança para além do maior relógio recebido, para que as escritas da passada seguinte fiquem depois de tudo o que chegou.
+**Células, com a captura desligada.** Cada criação é inserida se a linha não existe (com o `created_at` da origem e caches em `0`) ou mesclada célula a célula se já existe (id determinístico criado nos dois, ou lote repetido). Cada célula só é gravada se o relógio recebido for maior que o efetivo local; `materialized_count` fica com o máximo, e em `removed_at` o removido vence o não removido ([§4.5](#45-remoção-e-sair-do-grupo)). As colisões são resolvidas antes de cada escrita ([§3.8](#38-colisões-de-chave-natural)). Em seguida o HLC local avança para além do maior relógio recebido, para que as escritas da passada seguinte fiquem depois de tudo o que chegou.
 
 **Pós-aplicação**, ainda na mesma transação:
 
@@ -363,18 +363,20 @@ Alternativas e raciocínio: ver [decisões](../decisoes.md) ([ADR 53](../decisoe
 
 ### 4.5 Remoção e "sair do grupo"
 
-Qualquer membro pode remover qualquer outro (`sync.removeMember`), inclusive a si mesmo (`sync.leave`). A remoção carimba `removed_at` na linha do membro e se propaga como qualquer escrita. **A remoção é permanente para aquele id de aparelho:** voltar é parear de novo como novo membro, com o banco vazio.
+Qualquer membro pode remover qualquer outro (`sync.removeMember`), inclusive a si mesmo (`sync.leave`). A remoção carimba `removed_at` na linha do membro e se propaga como qualquer escrita. **A remoção é permanente para aquele id de aparelho:** voltar é parear de novo como novo membro, com o banco vazio. Por isso `removed_at` não segue o last-writer-wins: entre removido e não removido vence o removido, qualquer que seja o relógio e a ordem de chegada (`ApplyPass.mergeInto`). Pelo relógio, o próprio removido desfaria a remoção com uma escrita mais nova.
 
 - **Os membros recusam sessão com aparelho removido.** Quem atende só aceita o `KK` de um membro ativo (`activeMember`); depois da troca de membros ([§5.6](#56-a-sessão-passo-a-passo)), qualquer lado que descubra que ele ou o par foi removido envia `refuse: removed` antes de qualquer dado.
+- **Nada que venha de um removido é aplicado**, nem o lote de membros: quem já sabe da remoção envia a própria lista e recusa. Escritas que o removido fez e ainda não tinha enviado, inclusive remoções de outros membros, se perdem para o grupo.
+- **A remoção vale também com a sessão ao vivo:** a conferência se repete antes de cada lote enviado ou recebido, e a sessão com o removido é encerrada com `refuse: removed`.
 - **Quem disca usa a lista de membros conhecidos, não só os ativos** (`knownMember`): a troca de membros vem primeiro, e é por ela que o removido aprende a remoção antes de a sessão ser recusada.
 - **"Sair do grupo" mantém a identidade** (`sync_state` fica), para que a próxima sessão leve a remoção aos outros; depois dela o aparelho é recusado.
 
 Limites, ditos com clareza:
 
 - Um aparelho removido **mantém a cópia local**; a remoção interrompe sincronizações futuras, não apaga dados já entregues.
-- A remoção chega a cada membro na próxima sessão dele. Até lá, um membro que não soube dela aceitaria o removido — o que exige que este esteja na mesma rede local.
+- A remoção chega a cada membro na próxima sessão dele. Até lá, um membro que não soube dela aceitaria o removido — o que exige que este esteja na mesma rede local — e repassaria ao grupo o que recebesse dele, inclusive um aparelho novo que ele tenha adicionado. Depois de uma perda, vale sincronizar logo todos os membros e conferir a lista de dispositivos.
 
-Testes: "sair do grupo se propaga como remoção, e o aparelho passa a ser recusado" em [membership.test.ts](../../../packages/core/test/sync/membership.test.ts); "um membro removido é recusado depois da troca de membros" em [session.test.ts](../../../packages/core/test/protocol/session.test.ts).
+Testes: "sair do grupo se propaga como remoção, e o aparelho passa a ser recusado" em [membership.test.ts](../../../packages/core/test/sync/membership.test.ts); "a remoção não é desfeita por uma escrita mais nova, em qualquer ordem de chegada" no mesmo arquivo; "um membro removido é recusado depois da troca de membros", "um membro removido que desfaz a própria remoção continua removido e não recebe nada" e os dois casos de remoção durante a sessão ao vivo em [session.test.ts](../../../packages/core/test/protocol/session.test.ts).
 
 ### 4.6 Ativação em quem já tem dados
 
@@ -432,7 +434,7 @@ A conformidade é verificada contra os vetores públicos do Noise ([noise.test.t
 
 1. **Mensagem em claro e handshake `KK`.** Quem atende confere que quem liga é membro ativo; o handshake leva, cifrado, o `sessionHello` de cada lado (id, relógio de parede em ms e `user_version`). Um par cujo id não bate com o esperado é recusado.
 2. **Compatibilidade:** recusa se os `user_version` diferem (um lote citaria colunas que o outro não tem; ver [banco de dados](banco-de-dados.md)) ou se os relógios divergem mais de 2 minutos ([§3.2](#32-relógio-lógico-híbrido-hlc)).
-3. **Membros primeiro:** cada lado envia `members` (o lote só de `sync_members`) e aplica o do outro; se este aparelho ou o par aparece removido, envia `refuse: removed` e encerra. Uma remoção aprendida tem efeito antes de qualquer dado.
+3. **Membros primeiro:** cada lado envia `members` (o lote só de `sync_members`; um que cite outra tabela é recusado inteiro). Se o par já consta como removido, envia `refuse: removed` e encerra sem aplicar o lote dele. Senão, aplica; se este aparelho ou o par aparece removido, envia `refuse: removed` e encerra. Uma remoção aprendida tem efeito antes de qualquer dado.
 4. **Vetores:** cada lado envia o próprio `sync_vector`.
 5. **Lotes:** cada lado envia o que falta ao vetor do outro (mesmo vazio, na primeira vez), em ordem de HLC e agrupado por transação de origem.
 6. **Aplicar e confirmar:** cada lote recebido é aplicado ([§3.11](#311-aplicação-e-pós-aplicação)) e respondido com `ack` levando o vetor atualizado; quem recebeu passa a considerar que o par tem tudo do `through`.
@@ -451,7 +453,7 @@ sequenceDiagram
     Note over A,B: cada lado recusa sozinho se user_version difere<br/>ou o relógio diverge mais de 2 min
     A->>B: members (lote de sync_members)
     B->>A: members
-    Note over A,B: aplica membros; removido? envia refuse: removed
+    Note over A,B: par já removido? recusa sem aplicar<br/>aplica membros; removido? envia refuse: removed
     A->>B: vector
     B->>A: vector
     A->>B: batch (o que falta a B)
@@ -513,7 +515,7 @@ Enquanto a sessão está aberta, **cada escrita local confirmada é enviada imed
 | `clock` | Relógios divergem mais de 2 minutos | A diferença em minutos e "acerte a data e a hora automáticas no que estiver errado" — não dá para saber qual dos dois está errado |
 | `version` | `user_version` diferentes | Qual aparelho atualizar (o de versão menor) |
 | `not-member` | Quem liga não é membro ativo, ou o id do handshake não bate | O outro aparelho não reconhece este como membro |
-| `removed` | A troca de membros revelou um dos dois removido | Este aparelho foi removido, ou falou com um removido |
+| `removed` | O par já constava como removido, a troca de membros revelou um dos dois removido, ou a remoção aconteceu com a sessão ao vivo | Este aparelho foi removido, ou falou com um removido |
 | `no-invite` | Pareamento sem convite ativo, usado, reservado, expirado ou de outro grupo | O convite expirou ou já foi usado |
 | `has-data` | O aparelho que tenta entrar tem dados | Precisa descartar os dados antes |
 

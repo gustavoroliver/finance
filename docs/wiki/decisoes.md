@@ -610,7 +610,7 @@ substituída ganha o status "substituída por §M" em vez de ser apagada ou renu
 
 - **Status:** vigente
 - **Contexto:** edições concorrentes em aparelhos diferentes precisam se reconciliar sem perder trabalho intencional, e "a mais recente" precisa ter ordem estável mesmo com relógios imprecisos.
-- **Decisão:** cada coluna de cada linha é resolvida independentemente; vence o maior HLC (`{ms 13}.{contador 5}.{device_id}`, comparável como string). A exclusão é a coluna `deleted_at`. Sessões com relógios divergindo mais de 2 minutos são recusadas.
+- **Decisão:** cada coluna de cada linha é resolvida independentemente; vence o maior HLC (`{ms 13}.{contador 5}.{device_id}`, comparável como string). A exclusão é a coluna `deleted_at`. A exceção é `removed_at` em `sync_members`: a remoção vence qualquer relógio, senão o aparelho removido a desfaria ([sincronização §4.5](arquitetura/sincronizacao.md#45-remoção-e-sair-do-grupo)). Sessões com relógios divergindo mais de 2 minutos são recusadas.
 - **Alternativas descartadas:**
   - LWW por linha sobre `updated_at`: precisão de segundo, confia cegamente no relógio de parede e perde edições concorrentes em colunas diferentes.
   - CRDTs completos (Automerge, Yjs): feitos para texto colaborativo e documentos aninhados; aqui toda coluna é escalar e os valores agregados (saldos) são derivados.

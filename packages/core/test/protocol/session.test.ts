@@ -148,6 +148,62 @@ describe('Sessão sobre um Transport em memória (sincronizacao §5.5)', () => {
         await desktop.coordinator.close();
     });
 
+    it('um membro removido que desfaz a própria remoção continua removido e não recebe nada', async () => {
+        const { desktop, phone, ids } = await pairedDevices();
+        const phoneId = syncOf(phone.world).requireState().deviceId;
+        syncOf(desktop.world).removeMember(phoneId);
+        const later = await desktop.world.create({ profileId: ids.profileId, subCategoryId: ids.subCategoryId }, { source: { kind: 'account', accountId: ids.accountId }, name: 'Depois da remoção', value: 77 });
+        // O removido controla o próprio banco e o próprio relógio: a escrita dele é a mais nova.
+        phone.world.wall.set(desktop.world.wall.millis() + 60_000);
+        syncOf(phone.world).leaveGroup();
+        phone.world.database.run('UPDATE sync_members SET removed_at = NULL, name = :name WHERE id = :id', { id: phoneId, name: 'Reativado' });
+        const before = domainDump(desktop.world);
+
+        await phone.coordinator.open();
+        await desktop.coordinator.open();
+
+        await eventually(() => desktop.coordinator.status().lastEnd?.outcome.kind === 'refused', 'a sessão é recusada');
+        expect(desktop.coordinator.status().lastEnd?.outcome).toMatchObject({ kind: 'refused', refusal: { reason: 'removed' } });
+        // Nada do que ele mandou é gravado, nem sequer o nome novo.
+        expect(domainDump(desktop.world)).toBe(before);
+        expect(phone.world.database.get('SELECT id FROM transactions WHERE id = :id', { id: later.id })).toBeUndefined();
+        await phone.coordinator.close();
+        await desktop.coordinator.close();
+    });
+
+    it('remover um membro durante a sessão ao vivo encerra a sessão sem enviar mais nada', async () => {
+        const { desktop, phone, ids } = await pairedDevices();
+        await desktop.coordinator.open();
+        await phone.coordinator.open();
+        await eventually(() => [desktop, phone].every((side) => side.coordinator.status().sessions.some((session) => session.stage === 'live')), 'os dois ficam ao vivo');
+
+        syncOf(desktop.world).removeMember(syncOf(phone.world).requireState().deviceId);
+        const later = await desktop.world.create({ profileId: ids.profileId, subCategoryId: ids.subCategoryId }, { source: { kind: 'account', accountId: ids.accountId }, name: 'Depois da remoção', value: 77 });
+        desktop.coordinator.notifyLocalChange();
+
+        await eventually(() => phone.coordinator.status().lastEnd?.outcome.kind === 'refused', 'o removido é recusado');
+        await eventually(() => desktop.coordinator.status().sessions.length === 0, 'a sessão termina no desktop');
+        expect(phone.world.database.get('SELECT id FROM transactions WHERE id = :id', { id: later.id })).toBeUndefined();
+        await phone.coordinator.close();
+        await desktop.coordinator.close();
+    });
+
+    it('um membro removido durante a sessão ao vivo não grava mais nada', async () => {
+        const { desktop, phone, ids } = await pairedDevices();
+        await desktop.coordinator.open();
+        await phone.coordinator.open();
+        await eventually(() => [desktop, phone].every((side) => side.coordinator.status().sessions.some((session) => session.stage === 'live')), 'os dois ficam ao vivo');
+
+        syncOf(desktop.world).removeMember(syncOf(phone.world).requireState().deviceId);
+        const sent = await phone.world.create({ profileId: ids.profileId, subCategoryId: ids.subCategoryId }, { source: { kind: 'account', accountId: ids.accountId }, name: 'Do removido', value: 5 });
+        phone.coordinator.notifyLocalChange();
+
+        await eventually(() => desktop.coordinator.status().lastEnd?.outcome.kind === 'refused', 'o lote do removido é recusado');
+        expect(desktop.world.database.get('SELECT id FROM transactions WHERE id = :id', { id: sent.id })).toBeUndefined();
+        await phone.coordinator.close();
+        await desktop.coordinator.close();
+    });
+
     it('o convite é de uso único', async () => {
         const network = new MemoryNetwork();
         const { desktop } = await pairedDevices(network);

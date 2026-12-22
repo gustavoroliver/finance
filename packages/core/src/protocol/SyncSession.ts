@@ -5,7 +5,7 @@ import { VersionVector } from '../domain/sync/VersionVector.ts';
 import type { SyncBatchDto } from '../dto/sync/SyncBatchDto.ts';
 import type { RandomSource, SnapshotPort } from '../ports/SyncNetwork.ts';
 import type { WallClock } from '../ports/WallClock.ts';
-import { syncBatchRequest } from '../requests/syncRequests.ts';
+import { syncBatchRequest, syncMembersBatchRequest } from '../requests/syncRequests.ts';
 import type { ApplyReport } from '../services/sync/BatchApplier.ts';
 import type { SyncService } from '../services/sync/SyncService.ts';
 import {
@@ -397,6 +397,9 @@ function startSession(frames: FrameConnection, outer: SessionObserver, work: (se
 /**
  * A troca depois do handshake (sincronizacao §5.6, passos 3 a 8): membros primeiro, vetores,
  * lotes nos dois sentidos com confirmação, e o modo ao vivo até a conexão fechar.
+ * Regra de negócio (Sincronização, sincronizacao §4.5): nada que venha de um par já removido é
+ * aplicado, nem o lote de membros, e nada além da lista de membros é enviado a ele. A
+ * conferência se repete a cada lote porque a remoção pode acontecer com a sessão ao vivo.
  *
  * @param context Aparelho.
  * @param channel Canal cifrado.
@@ -404,13 +407,31 @@ function startSession(frames: FrameConnection, outer: SessionObserver, work: (se
  * @param observer Quem acompanha.
  * @param session Estado da sessão, que recebe o empurrão do modo ao vivo.
  * @return O desfecho quando a conexão fecha.
- * @throws {SessionRefused} Quando a troca de membros revela que este aparelho ou o par foi
- * removido (sincronizacao §5.6, passo 3).
+ * @throws {SessionRefused} Quando este aparelho ou o par foi removido, antes da sessão, na troca
+ * de membros (sincronizacao §5.6, passo 3) ou durante o modo ao vivo.
  * @throws {Error} Quando o par manda uma mensagem fora da ordem do protocolo.
  */
 async function exchange(context: SessionContext, channel: SecureChannel, peerId: string, observer: SessionObserver, session: SessionHandle): Promise<SessionOutcome> {
     const { sync } = context;
     const self = sync.requireState().deviceId;
+    /**
+     * Lido do banco a cada chamada, porque a remoção pode ser gravada no meio da sessão. Um par
+     * desconhecido não conta como removido: quem acabou de parear só conhece o anfitrião depois
+     * de aplicar a lista de membros dele.
+     *
+     * @return `true` quando o par consta como removido neste aparelho.
+     */
+    const peerRemoved = (): boolean => (sync.knownMember(DeviceId(peerId))?.removedAt ?? null) !== null;
+    /**
+     * Avisa o par antes de encerrar, para que a tela dele mostre a remoção, e não uma queda.
+     *
+     * @return Nunca resolve com valor.
+     * @throws {SessionRefused} Sempre, com o motivo `removed`.
+     */
+    const refuseRemoved = async (): Promise<never> => {
+        await channel.sendJson({ type: 'refuse', reason: 'removed' } satisfies SessionMessage);
+        throw new SessionRefused({ reason: 'removed' });
+    };
     observer.stage(peerId, 'syncing');
 
     await channel.sendJson({ type: 'members', batch: sync.extract(VersionVector.EMPTY, 'members') } satisfies SessionMessage);
@@ -418,11 +439,15 @@ async function exchange(context: SessionContext, channel: SecureChannel, peerId:
     if (members.type !== 'members') {
         throw unexpected(members);
     }
-    sync.apply(syncBatchRequest.parse(members.batch));
+    // Conferido antes de aplicar: o lote de um removido poderia trazer a própria reativação ou um
+    // aparelho novo. Ele já recebeu a lista deste lado e aprende por ela que foi removido.
+    if (peerRemoved()) {
+        return refuseRemoved();
+    }
+    sync.apply(syncMembersBatchRequest.parse(members.batch));
     // Uma remoção aprendida agora vale antes de qualquer dado (sincronizacao §5.6, passo 3).
     if (sync.activeMember(DeviceId(peerId)) === null || sync.activeMember(self) === null) {
-        await channel.sendJson({ type: 'refuse', reason: 'removed' } satisfies SessionMessage);
-        throw new SessionRefused({ reason: 'removed' });
+        return refuseRemoved();
     }
 
     await channel.sendJson({ type: 'vector', vector: entriesOf(sync.vector()) } satisfies SessionMessage);
@@ -436,8 +461,21 @@ async function exchange(context: SessionContext, channel: SecureChannel, peerId:
     let receivedInitial = false;
     let ackedInitial = false;
 
+    /**
+     * Único ponto que envia dados ao par; por isso a conferência da remoção fica aqui, e não em
+     * quem avisa que houve escrita local.
+     *
+     * @param force Envia mesmo sem mudanças: o primeiro lote precisa ir para o par confirmar.
+     */
     const push = (force: boolean): void => {
         if (session.closed) {
+            return;
+        }
+        if (peerRemoved()) {
+            // Fechar o canal encerra o laço, que está parado esperando a próxima mensagem do par.
+            void channel.sendJson({ type: 'refuse', reason: 'removed' } satisfies SessionMessage).catch(() => undefined).finally(() => {
+                channel.close();
+            });
             return;
         }
         if (flow.awaitingAck) {
@@ -460,6 +498,9 @@ async function exchange(context: SessionContext, channel: SecureChannel, peerId:
         const message = await receiveSessionMessage(channel);
         switch (message.type) {
             case 'batch': {
+                if (peerRemoved()) {
+                    return refuseRemoved();
+                }
                 const batch = syncBatchRequest.parse(message.batch);
                 const report = sync.apply(batch);
                 // Quem enviou o lote possui tudo o que o `through` dele cobre; sem isto o próximo
